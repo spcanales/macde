@@ -17,6 +17,7 @@ iso:
 base:
 	MACDE_MODE=base ./installer/build-live-in-docker.sh
 test:
+	bash -n installer/trixie-boot.sh
 	bash -n installer/check-offline.sh
 	bash -n installer/trixie-build.sh
 	bash -n installer/trixie-root.sh

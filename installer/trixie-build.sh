@@ -9,7 +9,7 @@ if [ "$(df -Pk "$out" | awk 'END {print $4}')" -le 3200000 ]; then
   echo "Espacio insuficiente para exportar la ISO; se requieren al menos 3,200,000 KiB disponibles." >&2
   exit 1
 fi
-test -s "$out/macde-0.4-amd64.iso"
+bash installer/trixie-boot.sh
 if ! docker container inspect "$root" >/dev/null 2>&1; then
   docker create --platform linux/amd64 --name "$root" -v "$PWD:/project:ro" debian:trixie-slim sleep infinity
 fi

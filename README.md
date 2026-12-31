@@ -2,6 +2,18 @@
 
 ISO Live `amd64` para MacBook Intel 2011-2012. Permite probar GNOME desde USB antes de instalar con Calamares. **Versión candidata:** la instalación completa pasó en QEMU, pero falta validar los equipos físicos.
 
+## MacDE en imágenes
+
+Capturas de la instalación de MacDE 0.7 en QEMU con arranque UEFI.
+
+**Escritorio GNOME tras reiniciar sin la ISO**
+
+![Escritorio de MacDE con fondo de montañas, barra superior y dock inferior centrado](docs/screenshots/macde-0.7-desktop.png)
+
+**Instalación desde la sesión Live**
+
+![Calamares muestra el progreso de la instalación de MacDE en el disco virtual](docs/screenshots/macde-0.7-calamares.png)
+
 ## Novedades de la 0.7
 
 - Debian 13 Trixie con GNOME Core, dock inferior, botones de ventana a la izquierda y DING para los iconos del escritorio.
@@ -24,7 +36,9 @@ QEMU no prueba la conexión Wi-Fi Broadcom real. Antes de instalar en un MacBook
 
 ## Construir y probar la 0.7
 
-Se necesita Docker con emulación amd64, un volumen temporal de 2100 MiB en RAM dentro de la VM de Docker y la imagen 0.4 en `build/images/live/macde-0.4-amd64.iso`. Se reutiliza su arranque híbrido, no su escritorio ni su kernel. El contenedor persistente `macde-trixie-amd64` conserva la instalación de paquetes. El contenedor `macde-media-13` usa memoria temporal para comprimir.
+Se necesita Docker con emulación amd64, `xorriso` en el host y 2100 MiB temporales en RAM dentro de la VM de Docker. El contenedor persistente `macde-trixie-amd64` conserva la instalación de paquetes. El contenedor `macde-media-13` usa memoria temporal para comprimir.
+
+Conserva `build/images/live/macde-boot-amd64.iso` (18 MiB). Es una plantilla híbrida BIOS/UEFI, no una ISO Live para grabar. Si falta, `make trixie` la crea a partir de una copia validada de `macde-0.7-amd64.iso` en esa misma carpeta. Para crear solo la plantilla, ejecuta `bash installer/trixie-boot.sh`. Una vez creada, el empaquetador no necesita ninguna ISO Live anterior. La plantilla no se incluye en Git.
 
 ```bash
 make test
@@ -144,7 +158,7 @@ El contenedor `linux/amd64` es persistente por defecto (`macde-live-builder-amd6
 
 ## Variante histórica 0.4
 
-La base Docker de Debian 12 ya no se conserva en este equipo. Para Debian 13 usa `make trixie` o, si el contenedor ya está configurado y actualizado, `bash installer/trixie-build.sh --pack`. El modo `--pack` no sincroniza cambios del código ni instala paquetes. Conserva la ISO 0.4 como plantilla de arranque.
+La base Docker de Debian 12 ya no se conserva en este equipo. Debian 13 no requiere la ISO 0.4.
 
 `make remix` requiere los contenedores locales macde-update-04 y macde-pack-04, el volumen macde-root-04 y la ISO vmfix original en su ubicación actual. Reinstala macde-defaults y los controles de Calamares, comprime con Zstd y reemplaza `build/images/live/macde-0.4-amd64.iso`. No actualiza el kernel 6.1.0-44-amd64 ni sincroniza listas de paquetes. Para una base nueva usa `make iso`.
 
