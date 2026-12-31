@@ -2,7 +2,7 @@
 set -euo pipefail
 cd /stage
 src=/out/macde-boot-amd64.iso
-dest=/out/macde-0.10-amd64.iso
+dest=/out/macde-0.11-amd64.iso
 if [ "${1:-}" = --test ]; then
   dest=/out/macde-repack-test.iso
   test ! -e "$dest"
@@ -16,7 +16,7 @@ test -s "live/initrd.img-${kernel#vmlinuz-}"
 ln -sfn "$kernel" live/vmlinuz
 ln -sfn "initrd.img-${kernel#vmlinuz-}" live/initrd.img
 mkdir -p boot/grub isolinux .disk
-printf '%s\n' 'MacDE 0.10 Debian 13 Trixie amd64 Live' > .disk/info
+printf '%s\n' 'MacDE 0.11 Debian 13 Trixie amd64 Live' > .disk/info
 # Debian's 1190-broadcom-sta can blacklist wl after detecting a supported PCI ID.
 args='boot=live components live-config.nocomponents=broadcom-sta username=macde hostname=macde-live'
 printf '%s\n' 'set default=0' 'set timeout=10' > boot/grub/grub.cfg
@@ -24,7 +24,7 @@ printf '%s\n' 'default macde' 'prompt 1' 'timeout 100' \
   'say macde: English (US) | es: Espanol (ES) | latam: Espanol (Latinoamerica)' > isolinux/isolinux.cfg
 entry() {
   local params="$args locales=$3.UTF-8 keyboard-layouts=$4 $5"
-  printf '%s\n' "menuentry \"MacDE 0.10 - $2\" {" "  linux /live/vmlinuz $params" \
+  printf '%s\n' "menuentry \"MacDE 0.11 - $2\" {" "  linux /live/vmlinuz $params" \
     '  initrd /live/initrd.img' '}' >> boot/grub/grub.cfg
   printf '%s\n' "label $1" '  linux /live/vmlinuz' '  initrd /live/initrd.img' \
     "  append $params" >> isolinux/isolinux.cfg
@@ -43,7 +43,7 @@ test "$(df -Pk /out | awk 'END {print $4}')" -gt "$required" || {
   exit 1
 }
 xorriso -indev "$src" -outdev "$dest.partial" -boot_image any replay \
-  -volid MACDE_010 -map live /live -map .disk /.disk \
+  -volid MACDE_011 -map live /live -map .disk /.disk \
   -map dists /dists -map pool /pool -map boot/grub/grub.cfg /boot/grub/grub.cfg \
   -map isolinux/isolinux.cfg /isolinux/isolinux.cfg -map isolinux/live.cfg /isolinux/live.cfg \
   -map sha256sum.txt /sha256sum.txt

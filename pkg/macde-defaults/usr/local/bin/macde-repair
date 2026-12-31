@@ -1,0 +1,39 @@
+#!/bin/bash
+set -eu
+title='MacDE Recovery'
+msg() {
+    case ${LANGUAGE:-${LANG:-en}} in es*) echo "$1";; *) echo "$2";; esac
+}
+dialog() { zenity --title="$title" --no-markup --width=510 "$@"; }
+backend() {
+    local result
+    if ! result=$(pkexec /usr/local/sbin/macde-efi "$@" 2>&1); then
+        dialog --error --text="$result" >&2
+        return 1
+    fi
+    printf '%s' "$result"
+}
+action=$(dialog --list --height=380 --column=ID --column=MacDE --hide-column=1 --print-column=1 \
+    efi "$(msg 'Reinstalar GRUB EFI' 'Reinstall EFI GRUB')" \
+    check "$(msg 'Diagnóstico SMART y GPT' 'SMART and GPT diagnostics')" \
+    backup "$(msg 'Respaldar GPT y EFI' 'Back up GPT and EFI')" \
+    gpt "$(msg 'Reconstruir GPT dañada' 'Rebuild damaged GPT')" \
+    restore "$(msg 'Restaurar GPT o EFI desde respaldo' 'Restore GPT or EFI from backup')" \
+    clone "$(msg 'Rescatar disco a imagen (ddrescue)' 'Rescue disk to image (ddrescue)')" \
+    files "$(msg 'Reparar ext4 o FAT en copia' 'Repair ext4 or FAT on copy')" \
+    lost "$(msg 'Buscar particiones perdidas en copia' 'Find lost partitions on copy')") || exit 0
+if [[ $action != efi ]]; then
+    exec gnome-terminal -- bash -c 'sudo /usr/local/sbin/macde-rescue "$1"; read -rp "Enter..."' macde "$action"
+fi
+targets=$(backend scan)
+if [[ -z $targets ]]; then
+    dialog --info --text="$(msg 'No se encontró una instalación MacDE compatible. Se necesita GPT, raíz ext4 y EFI FAT32 exclusiva, sin montar.' 'No compatible MacDE installation. Requires GPT, ext4 root and a dedicated FAT32 ESP, both unmounted.')"
+    exit
+fi
+target=$(dialog --list --column="MacDE: / + /boot/efi (UUID)" --height=290 <<< "$targets") || exit 0
+[[ -n $target ]] || exit 0
+dialog --question --text="$target
+
+$(msg 'Se guardará una imagen de la EFI en la raíz instalada. Se reemplazarán GRUB de MacDE y EFI/BOOT/BOOTX64.EFI sin formatear. No se modificará la NVRAM. ¿Continuar?' 'Back up the ESP to the installed root, then replace MacDE GRUB and EFI/BOOT/BOOTX64.EFI without formatting? NVRAM will not change.')" || exit 0
+backup=$(backend repair "$target")
+dialog --info --text="$(msg 'GRUB reinstalado. Reinicia sin USB. Respaldo en la raíz instalada:' 'GRUB reinstalled. Restart without USB. Backup on installed root:') $backup"

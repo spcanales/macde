@@ -98,6 +98,8 @@ e2fsprogs
 dosfstools
 squashfs-tools
 gdisk
+testdisk
+gddrescue
 btrfs-progs
 xfsprogs
 lvm2

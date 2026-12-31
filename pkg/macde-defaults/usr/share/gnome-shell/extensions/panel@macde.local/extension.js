@@ -15,6 +15,16 @@ export default class MacDEPanel extends Extension {
             return;
 
         this._clock = clock;
+        // Hide only the panel button, not the input source manager.
+        this._keyboard = panel.statusArea.keyboard?.container;
+        if (this._keyboard) {
+            this._keyboardVisible = this._keyboard.visible;
+            this._keyboardSignal = this._keyboard.connect('notify::visible', actor => {
+                if (actor.visible)
+                    actor.hide();
+            });
+            this._keyboard.hide();
+        }
         this._home = clock.get_parent();
         this._index = this._home.get_children().indexOf(clock);
         this._home.remove_child(clock);
@@ -51,6 +61,11 @@ export default class MacDEPanel extends Extension {
         if (!this._clock)
             return;
         Main.panel.remove_style_class_name('macde-panel');
+        if (this._keyboard) {
+            this._keyboard.disconnect(this._keyboardSignal);
+            this._keyboard.visible = this._keyboardVisible;
+            this._keyboard = null;
+        }
         this._label.destroy();
         this._label = this._tracker = null;
         const settings = St.Settings.get();

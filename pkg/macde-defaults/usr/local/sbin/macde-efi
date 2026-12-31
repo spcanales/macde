@@ -1,0 +1,219 @@
+#!/usr/bin/python3 -I
+"""Offline MacDE EFI repair. Never execute code from the target installation."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+from contextlib import contextmanager
+
+ESP = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+LOADERS = ("EFI/MacDE_GNOME/grubx64.efi", "EFI/BOOT/BOOTX64.EFI")
+
+
+def run(*args):
+    return subprocess.check_output(args, text=True, timeout=300, stderr=subprocess.PIPE)
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def pairs(disks):
+    parts = [p for d in disks for p in d.get("children", [])]
+    for disk in disks:
+        nodes = disk.get("children", [])
+        if (disk["type"] != "disk" or disk["pttype"] != "gpt" or disk["ro"]
+                or any(m and m.startswith("/run/live") for n in [disk, *nodes]
+                       for m in n["mountpoints"])):
+            continue
+        esps = [p for p in nodes if p["parttype"] == ESP]
+        if len(esps) != 1 or esps[0]["fstype"] != "vfat":
+            continue
+        esp = esps[0]
+        for root in nodes:
+            if root["fstype"] != "ext4":
+                continue
+            if all(p["type"] == "part" and not p["ro"] and not any(p["mountpoints"])
+                   and not p.get("children") and re.fullmatch("[0-9a-fA-F-]+", p["uuid"] or "")
+                   and sum(q["uuid"] == p["uuid"] for q in parts) == 1
+                   for p in (root, esp)):
+                yield root, esp
+
+
+@contextmanager
+def mount(part, folder, options):
+    require(run("blkid", "-p", "-s", "UUID", "-o", "value", part["path"]).strip()
+            == part["uuid"], "Device changed")
+    run("mount", "-t", part["fstype"], "-o", "nodev,nosuid,noexec," + options,
+        part["path"], folder)
+    try:
+        yield folder
+    finally:
+        run("umount", folder)
+
+
+def validate(base, root, esp):
+    for rel in ("etc/fstab", "boot/grub/grub.cfg", "usr/local/bin/macde-control"):
+        path = base / rel
+        require(path.resolve() == path and path.is_file() and path.stat().st_size,
+                "Missing or unsafe: " + rel)
+    entries = [line.split() for line in (base / "etc/fstab").read_text().splitlines()
+               if line.strip() and not line.lstrip().startswith("#")]
+    for part, point in ((root, "/"), (esp, "/boot/efi")):
+        matches = [e[:3] for e in entries if len(e) > 1 and e[1] == point]
+        require(matches == [["UUID=" + part["uuid"], point, part["fstype"]]],
+                "Unexpected fstab: " + point)
+    require(not any(len(e) > 1 and e[1] == "/boot" for e in entries), "Separate /boot")
+    run("grub-script-check", base / "boot/grub/grub.cfg")
+
+
+def dedicated(folder):
+    efi = folder / "EFI"
+    if efi.exists():
+        require(all(p.name.lower() in ("boot", "macde_gnome") for p in efi.iterdir()),
+                "Shared EFI partition")
+        primary = efi / "MacDE_GNOME"
+        if primary.exists():
+            require(all(p.name.lower() in ("grubx64.efi", "grub.cfg") for p in primary.iterdir()),
+                    "Unknown MacDE loader")
+    boot = efi / "BOOT"
+    if boot.exists():
+        require(all(p.name.lower() == "bootx64.efi" for p in boot.iterdir()),
+                "Unknown fallback loader")
+        fallback = boot / "BOOTX64.EFI"
+        primary = folder / LOADERS[0]
+        if fallback.exists() and fallback.stat().st_size:
+            require(primary.is_file() and digest(primary) == digest(fallback),
+                    "Unrecognized fallback; refusing to overwrite")
+    require(not (folder / "System").exists(), "Apple system partition")
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def backup(device, base, size):
+    require(shutil.disk_usage(base).free > size + 256 * 1024**2, "Insufficient backup space")
+    directory = Path(tempfile.mkdtemp(prefix="macde-efi-", dir=base))
+    image = directory / "esp.img"
+    with device.open("rb") as src, image.open("xb") as dest:
+        shutil.copyfileobj(src, dest, 1024**2)
+        dest.flush()
+        os.fsync(dest.fileno())
+    checksum = digest(image)
+    require(image.stat().st_size == size and checksum == digest(device), "Backup verification failed")
+    (directory / "SHA256SUMS").write_text(checksum + "  esp.img\n")
+    os.sync()
+    return "/" + directory.name + "/esp.img"
+
+
+def loader(work, uuid):
+    config = work / "grub.cfg"
+    config.write_text("insmod part_gpt\ninsmod ext2\n"
+                      f"search --no-floppy --fs-uuid --set=root {uuid}\n"
+                      "set prefix=($root)/boot/grub\n"
+                      "configfile $prefix/grub.cfg\n")
+    output = work / "grubx64.efi"
+    run("grub-mkstandalone", "-O", "x86_64-efi", "--locales=", "--fonts=",
+        "--modules=part_gpt ext2 search_fs_uuid configfile",
+        "-o", output, "boot/grub/grub.cfg=" + str(config))
+    run("grub-file", "--is-x86_64-efi", output)
+    return output
+
+
+def deploy(folder, binary):
+    dedicated(folder)
+    require(shutil.disk_usage(folder).free > 2 * binary.stat().st_size + 1048576,
+            "Insufficient EFI space")
+    for rel in LOADERS:
+        path = folder / rel
+        path.parent.mkdir(exist_ok=True, parents=True)
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+            with binary.open("rb") as source:
+                shutil.copyfileobj(source, tmp)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        require(digest(Path(tmp.name)) == digest(binary), "EFI copy failed")
+        os.replace(tmp.name, path)
+        os.sync()
+
+
+def inspect(work, root, esp, repair):
+    base, folder = work / "root", work / "esp"
+    with mount(root, base, "ro,noload"), mount(esp, folder, "ro"):
+        validate(base, root, esp)
+        dedicated(folder)
+    if not repair:
+        return
+    guard = runpy.run_path("/usr/local/sbin/macde-rescue")["guard"]
+    disk = "/dev/" + run("lsblk", "-ndo", "PKNAME", root["path"]).strip()
+    guard(disk)
+    binary = loader(work, root["uuid"])
+    run("e2fsck", "-fn", root["path"])
+    guard(disk)
+    run("fsck.fat", "-n", esp["path"])
+    with mount(root, base, "rw"):
+        validate(base, root, esp)
+        saved = backup(Path(esp["path"]), base, esp["size"])
+    try:
+        guard(disk)
+        with mount(esp, folder, "rw"):
+            deploy(folder, binary)
+        with mount(esp, folder, "ro"):
+            require(all(digest(folder / p) == digest(binary) for p in LOADERS), "EFI verification failed")
+    except Exception:
+        print("Backup: " + saved, file=sys.stderr)
+        raise
+    print(saved)
+
+
+def main(args):
+    require(args == ["scan"] or len(args) == 2 and args[0] == "repair", "Invalid arguments")
+    require(os.getuid() == 0 and Path("/run/live/medium").is_dir()
+            and "boot=live" in Path("/proc/cmdline").read_text().split()
+            and Path("/sys/firmware/efi").is_dir(), "Start MacDE Live in UEFI mode")
+    os.environ.clear()
+    os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C")
+    os.umask(0o077)
+    os.chdir("/")
+    os.unshare(os.CLONE_NEWNS)
+    run("mount", "--make-rprivate", "/")
+    data = run("lsblk", "-Jb", "-o", "NAME,PATH,TYPE,PTTYPE,PARTTYPE,FSTYPE,UUID,SIZE,RO,MOUNTPOINTS")
+    repair = args[0] == "repair"
+    # Do not recursively clean mountpoints if umount fails.
+    work = Path(tempfile.mkdtemp(dir="/run"))
+    try:
+        (work / "root").mkdir()
+        (work / "esp").mkdir()
+        for root, esp in pairs(json.loads(data)["blockdevices"]):
+            label = f"{root['path']} + {esp['path']} : {root['uuid']} / {esp['uuid']}"
+            if repair:
+                if args[1] == label:
+                    return inspect(work, root, esp, True)
+                continue
+            try:
+                inspect(work, root, esp, False)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                continue
+            print(label)
+    finally:
+        for name in ("grub.cfg", "grubx64.efi"):
+            (work / name).unlink(missing_ok=True)
+        for path in (work / "root", work / "esp", work):
+            path.rmdir()
+    require(not repair, "Target changed or unavailable")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(str(error))

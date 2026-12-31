@@ -10,6 +10,11 @@ if [ "$(df -Pk "$out" | awk 'END {print $4}')" -le 3200000 ]; then
   exit 1
 fi
 bash installer/trixie-boot.sh
+editor=build/suprime-0.2.3.tar.gz
+if [[ ! -s "$editor" && -z ${1:-} ]]; then
+  curl -fLSs --retry 3 https://github.com/spcanales/suprime-text/releases/download/v0.2.3/Suprime-Text-0.2.3-linux-x64.tar.gz -o "$editor.partial"
+  mv "$editor.partial" "$editor"
+fi
 if ! docker container inspect "$root" >/dev/null 2>&1; then
   docker create --platform linux/amd64 --name "$root" -v "$PWD:/project:ro" debian:trixie-slim sleep infinity
 fi
@@ -28,7 +33,7 @@ case "${1:-}" in
       "${provision[@]}" media ;;
   *) exit 2 ;;
 esac
-docker exec "$root" dpkg-query -W -f='${Version}' macde-defaults | grep -Fx 0.10.0
+docker exec "$root" dpkg-query -W -f='${Version}' macde-defaults | grep -Fx 0.11.0
 docker exec "$root" bash /project/installer/check-offline.sh
 test "$(df -Pk "$out" | awk 'END {print $4}')" -gt 3200000
 docker exec "$media" mkdir -p /stage/live
@@ -39,5 +44,5 @@ docker exec "$root" dpkg-query -W -f='${db:Status-Abbrev}\t${Package}\t${Version
   docker exec -i "$media" bash -c 'cat > /stage/live/filesystem.packages'
 "${provision[@]}" stream | docker exec -i "$media" sqfstar -mem 192M -processors 2 -no-progress -comp zstd /stage/live/filesystem.squashfs
 docker exec "$media" bash /project/installer/trixie-media.sh
-ISO="$out/macde-0.10-amd64.iso" python3 installer/qa.py verify
+ISO="$out/macde-0.11-amd64.iso" python3 installer/qa.py verify
 docker stop "$media" >/dev/null

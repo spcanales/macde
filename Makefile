@@ -17,6 +17,7 @@ iso:
 base:
 	MACDE_MODE=base ./installer/build-live-in-docker.sh
 test:
+	bash -n pkg/macde-defaults/usr/local/bin/macde-repair
 	bash -n installer/trixie-locales.sh
 	sh -n pkg/macde-defaults/usr/local/bin/macde-firstboot.sh
 	sh -n pkg/macde-defaults/etc/initramfs-tools/hooks/macde-watermark

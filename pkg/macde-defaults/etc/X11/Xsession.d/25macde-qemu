@@ -1,3 +1,4 @@
 if [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = QEMU ]; then
     export GALLIUM_DRIVER=softpipe LIBGL_ALWAYS_SOFTWARE=1
+    export GSK_RENDERER=cairo
 fi

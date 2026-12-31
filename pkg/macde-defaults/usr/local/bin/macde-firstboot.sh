@@ -82,6 +82,13 @@ fi
 # dconf supplies defaults without rewriting the user's settings at login.
 if [ -d /run/live/medium ] || [ -d /run/live/rootfs ]; then
   ensure_installer_shortcut
+  if [ -x /usr/local/bin/macde-repair ]; then
+    recovery="$(resolve_desktop_dir)/MacDE-Recovery.desktop"
+    mkdir -p "$HOME/.local/share/applications"
+    cp /usr/share/macde/recovery.desktop "$HOME/.local/share/applications/macde-recovery.desktop"
+    cp /usr/share/macde/recovery.desktop "$recovery"
+    mark_trusted_desktop_file "$recovery"
+  fi
 elif [ ! -f "${XDG_STATE_HOME:-$HOME/.local/state}/macde/welcome.done" ]; then
   exec /usr/local/bin/macde-control --welcome
 fi

@@ -8,7 +8,7 @@ from pathlib import Path
 
 BLOCK = 65536
 SIZE = 24 << 30
-LIMIT = 2 << 30
+LIMIT = 3 << 30
 ZERO = bytes(BLOCK)
 
 
@@ -47,7 +47,7 @@ class Disk:
         return result
 
 
-def serve(conn, disk):
+def serve(conn, disk, fail_writes=False):
     with conn.makefile("rb") as stream:
         # NBD oldstyle: one anonymous export, flush supported, no write cache.
         conn.sendall(struct.pack(">8sQQI124x", b"NBDMAGIC", 0x420281861253, SIZE, 5))
@@ -64,7 +64,10 @@ def serve(conn, disk):
                     data = stream.read(length)
                     if len(data) != length:
                         return
-                    disk.transfer(offset, length, memoryview(data))
+                    if fail_writes:
+                        error = 5  # EIO on this disposable NBD export only.
+                    else:
+                        disk.transfer(offset, length, memoryview(data))
                 elif op != 3:
                     error = 22
             except ValueError:
@@ -86,7 +89,7 @@ if __name__ == "__main__":
                 conn, _ = server.accept()
                 with conn:
                     try:
-                        serve(conn, disk)
+                        serve(conn, disk, sys.argv[2:] == ["--fail-writes"])
                     except (ConnectionError, struct.error):
                         pass
                 print("Disconnected, MiB:", disk.used >> 20, flush=True)

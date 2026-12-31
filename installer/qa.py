@@ -84,7 +84,18 @@ def verify():
                     "smartmontools isenkram-cli gsmartcontrol gnome-shell-extension-dashtodock "
                     "gnome-shell-extension-desktop-icons-ng").split())
     errors = sorted(required - packages)
-    if "MACDE_010" in report:
+    if "MACDE_011" in report:
+        errors += sorted({"testdisk", "gddrescue", "gdisk", "smartmontools"} - packages)
+        if "/usr/local/sbin/macde-rescue\n" not in files:
+            errors.append("macde-rescue")
+        paths = set(files.splitlines())
+        for path in ("usr/local/sbin/macde-efi", "usr/local/bin/macde-repair",
+                     "usr/share/macde/recovery.desktop", "usr/bin/grub-mkstandalone",
+                     "usr/bin/grub-file", "usr/bin/grub-script-check", "usr/bin/suprime-text",
+                     "usr/share/applications/suprime-text.desktop", "usr/share/doc/suprime-text/copyright"):
+            if "squashfs-root/" + path not in paths:
+                errors.append(path)
+    if any(v in report for v in ("MACDE_010", "MACDE_011")):
         for path in ("usr/share/locale/es/LC_MESSAGES/gnome-shell.mo",
                      "usr/share/locale/es/LC_MESSAGES/gnome-control-center-2.0.mo",
                      "usr/share/locale/es/LC_MESSAGES/nautilus.mo",
@@ -96,7 +107,7 @@ def verify():
         for name in ("extension.js", "metadata.json", "stylesheet.css"):
             if "squashfs-root/" + panel + name not in files.splitlines():
                 errors.append(panel + name)
-    if "MACDE_09" in report or "MACDE_010" in report:
+    if "MACDE_09" in report or any(v in report for v in ("MACDE_010", "MACDE_011")):
         errors += sorted({"gnome-firmware", "gnome-software", "gnome-software-plugin-deb",
                           "gnome-software-plugin-fwupd", "packagekit"} - packages)
         paths = set(files.splitlines())
@@ -111,7 +122,7 @@ def verify():
         for field in ("productUrl", "supportUrl"):
             if not re.search(rf"^\s*{field}:\s+https://github\.com/spcanales/macde$", branding, re.M):
                 errors.append(field)
-    if re.search(r"MACDE_0(8|9|10)\b", report):
+    if re.search(r"MACDE_0(8|9|10|11)\b", report):
         errors += sorted({"mbpfan", "brightnessctl", "power-profiles-daemon",
                           "lm-sensors", "zenity"} - packages)
         if "/usr/local/bin/macde-hardware\n" not in files:
@@ -120,7 +131,7 @@ def verify():
                        "nouveau", "snd-hda-intel"):
             if "/" + module + ".ko" not in files:
                 errors.append(module)
-    if re.search(r"MACDE_0(7|8|9|10)\b", report):
+    if re.search(r"MACDE_0(7|8|9|10|11)\b", report):
         removal = read("unsquashfs", "-o", offset, "-cat", ISO,
                        "etc/calamares/modules/packages.conf")
         targets = set(re.findall(r"^\s+- '([^']+)'$", removal, re.M))

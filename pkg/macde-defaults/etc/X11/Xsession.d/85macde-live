@@ -1,0 +1,10 @@
+if [ -d /run/live/medium ] && [ -x /usr/local/bin/macde-repair ]; then
+    # Create the files before DING enumerates the desktop; trust them at login.
+    macde_desktop=$(xdg-user-dir DESKTOP 2>/dev/null || true)
+    if [ -z "$macde_desktop" ] || [ "$macde_desktop" = "$HOME" ]; then
+        macde_desktop="$HOME/Desktop"
+    fi
+    install -Dm755 /usr/share/macde/recovery.desktop "$macde_desktop/MacDE-Recovery.desktop"
+    install -Dm755 /usr/share/applications/install-debian.desktop "$macde_desktop/Install MacDE.desktop"
+    unset macde_desktop
+fi

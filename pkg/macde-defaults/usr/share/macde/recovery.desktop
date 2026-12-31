@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Repair boot
+Name[es]=Reparar arranque
+Exec=/usr/local/bin/macde-repair
+Icon=drive-harddisk-system
+Terminal=false

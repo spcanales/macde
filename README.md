@@ -1,6 +1,37 @@
-# MacDE 0.10 | Debian 13 con GNOME
+# MacDE 0.11 | Debian 13 con GNOME
 
-ISO Live `amd64` para MacBook Intel de 2011 y 2012. Prueba GNOME desde USB antes de instalar con Calamares. **Versión candidata:** la instalación completa se validó en QEMU, no en un MacBook físico.
+ISO Live `amd64` para MacBook Intel de 2011 y 2012. Candidata probada en QEMU, no en hardware físico. Haz un respaldo independiente antes de instalar o reparar.
+
+![Escritorio instalado sin selector de idioma](docs/screenshots/macde-0.11-installed.png)
+
+| Live con dos accesos | MacDE Recovery |
+| --- | --- |
+| ![Live](docs/screenshots/macde-0.11-live.png) | ![Menú de recuperación](docs/screenshots/macde-0.11-recovery.png) |
+| **Suprime Text instalado** | **Calamares** |
+| ![Editor con os-release](docs/screenshots/macde-0.11-suprime.png) | ![Instalación finalizada](docs/screenshots/macde-0.11-complete.png) |
+
+## Cambios de la 0.11
+
+- **Reparar arranque** aparece en el escritorio Live. Arranca en UEFI, deja desmontadas las particiones y selecciona la instalación por dispositivos y UUID. Tras confirmar, guarda la imagen completa de la EFI y su SHA-256 en `/macde-efi-*/` de la raíz instalada. Verifica la copia antes de reemplazar `EFI/MacDE_GNOME/grubx64.efi` y `EFI/BOOT/BOOTX64.EFI`. No formatea ni cambia la NVRAM.
+- La reinstalación de GRUB requiere GPT, raíz MacDE ext4 directa con `grub.cfg` válido y una EFI FAT dedicada en el mismo disco, identificadas por UUID en fstab. No admite cifrado, /boot separado ni cargadores desconocidos. El respaldo en el mismo disco no protege frente a una avería física.
+- El resto del menú abre un asistente en terminal. Desmonta el origen y monta un destino ext4 de otro disco en `/media/`. La reparación GPT requiere una copia válida, MBR protector no híbrido, sectores lógicos de 512 bytes y 128 entradas estándar. Comprueba el respaldo y ensaya el cambio en un archivo antes de escribir la copia dañada. La restauración solo acepta la misma disposición y GUID. Usa únicamente respaldos de confianza.
+- Si SMART indica fallo o hay errores de E/S registrados, no intentes reparaciones sobre el original. GNU ddrescue crea una imagen y un mapa externos. TestDisk y fsck trabajan sobre una copia, no sobre el dispositivo original. Un diagnóstico SMART no disponible no significa disco sano. Ninguna de estas herramientas corrige una avería física.
+- [Suprime Text 0.2.3](https://github.com/spcanales/suprime-text/releases/tag/v0.2.3) se incluye como editor adicional. El build completo descarga Linux x64 una vez en `build/suprime-0.2.3.tar.gz`. Los builds incrementales necesitan esa caché. El empaquetado comprueba su SHA-256 e incluye la licencia.
+- El panel de GNOME oculta el selector de idioma. Usa **Configuración > Teclado** o **Super+Espacio**.
+
+## Validación de la 0.11
+
+SHA-256 de `macde-0.11-amd64.iso`: `72ed1bd50093e8b62899c7075e05a77cbf24a57eae31f05086376ed4d430f502`. Compilada con el contenedor persistente Debian 13. No es una publicación de GitHub.
+
+QEMU x86_64, UEFI, 4 GiB de RAM, red VirtIO NAT y disco temporal de 24 GiB. Calamares instaló en GPT con EFI FAT32 de 300 MiB y raíz ext4. Se inició sesión en GNOME sin ISO y se abrió Suprime Text. [Red, extensiones, montajes y servicios](docs/screenshots/macde-0.11-checks.png).
+
+La [prueba de fallos](tests/qemu-recovery.py) se ejecutó como root en el Live desde un segundo CD de pruebas, no incluido en la distribución. **Destructiva: solo para discos virtuales desechables.** Requiere fabricante QEMU, dos discos VirtIO de 24 GiB con series `MACDE-QA-011` y `MACDE-FAULT-011`, y el segundo servido con `installer/ramdisk.py ... --fail-writes`. Nunca conectar discos físicos.
+
+1. El segundo disco devolvió EIO y se bloqueó la reparación. En el primero se dañó la cabecera GPT primaria y se reconstruyó desde la copia secundaria. Se usó almacenamiento temporal en lugar de un disco externo para el respaldo de prueba.
+2. Se borraron ambos ejecutables EFI, no la partición. Se reinstalaron y verificaron desde Live. [Registro de fallos](docs/screenshots/macde-0.11-faults.png) y [comprobaciones](docs/screenshots/macde-0.11-regression.png).
+3. Sin ISO y con variables UEFI nuevas, [GRUB arrancó automáticamente](docs/screenshots/macde-0.11-fallback.png) y se inició sesión en [GNOME recuperado](docs/screenshots/macde-0.11-recovered.png).
+
+El ciclo completo es asistido. No se validaron en QEMU la restauración desde un respaldo externo, el clonado, TestDisk ni la reparación de sistemas de archivos. Una compilación previa mostró un fallo de Plymouth; no se reprodujo en los dos arranques finales.
 
 ## Novedades de la 0.10
 
@@ -8,7 +39,7 @@ ISO Live `amd64` para MacBook Intel de 2011 y 2012. Prueba GNOME desde USB antes
 - **Panel:** aplicación activa a la izquierda, fecha y hora a la derecha. GNOME muestra los indicadores de red y batería según el hardware detectado.
 - **Dock:** opacidad del 68 %, puntos bajo las aplicaciones abiertas y opción de minimizar al pulsar el icono activo.
 
-La 0.10 se [construye localmente](#construir-y-probar-la-010). Los enlaces siguientes corresponden a la versión publicada.
+Las capturas siguientes corresponden a la 0.10, antes de ocultar el selector.
 
 ## MacDE 0.10 en QEMU
 
@@ -89,7 +120,7 @@ Haz una copia de seguridad antes de particionar. En el MacBook, abrir **MacDE Co
 3. Verificar brillo de pantalla y teclado, teclas multimedia, Fn, atajos Command, clic y desplazamiento. Revisar ventiladores con `systemctl status mbpfan` y temperaturas con `sensors`.
 4. Registrar modelo y controladores gráficos en uso, probar vídeo y monitor externo. La presencia de i915 y nouveau en la ISO no garantiza el cambio de GPU en equipos duales.
 
-## Construir y probar la 0.10
+## Construir y probar la 0.11
 
 Se necesita Docker con emulación amd64, `xorriso` en el host y 2100 MiB temporales en RAM dentro de la VM de Docker. El contenedor persistente `macde-trixie-amd64` conserva la instalación de paquetes. El contenedor `macde-media-13` usa memoria temporal para comprimir.
 
@@ -98,7 +129,7 @@ Conserva `build/images/live/macde-boot-amd64.iso` (18 MiB). Es una plantilla hí
 ```bash
 make test
 make trixie
-export ISO=build/images/live/macde-0.10-amd64.iso
+export ISO=build/images/live/macde-0.11-amd64.iso
 make cold
 make vm
 make release
@@ -110,7 +141,7 @@ make release
 
 Para probar el Control Center en Debian 13 con una pantalla X disponible: `dbus-run-session -- python3 tests/gtk_smoke.py`.
 
-### Compilación incremental de la 0.10
+### Compilación incremental de la 0.11
 
 Si reutilizas el contenedor de la 0.9, ejecuta una vez con red `docker exec macde-trixie-amd64 bash /project/installer/trixie-locales.sh`. Recupera las traducciones de los paquetes instalados y genera las tres configuraciones regionales. Si Debian ya no ofrece esas versiones, usa `make trixie`.
 
@@ -119,7 +150,7 @@ Para iterar sin descargar paquetes sobre el contenedor Debian 13 ya preparado, c
 ```bash
 make test
 bash installer/trixie-build.sh --offline
-export ISO=build/images/live/macde-0.10-amd64.iso
+export ISO=build/images/live/macde-0.11-amd64.iso
 make verify
 ```
 
@@ -144,16 +175,16 @@ vm=(qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 2816 -vga std -
     -drive "if=pflash,format=raw,readonly=on,file=$fw/edk2-x86_64-code.fd"
     -drive "if=pflash,format=raw,file=$vars"
     -drive if=virtio,format=raw,file=nbd:unix:build/qa/test.sock)
-"${vm[@]}" -boot order=d -cdrom build/images/live/macde-0.10-amd64.iso
+"${vm[@]}" -boot order=d -cdrom build/images/live/macde-0.11-amd64.iso
 # Tras completar la instalación y cerrar QEMU, arrancar sin ISO:
 "${vm[@]}" -boot order=c
 ```
 
-El proceso de la primera terminal mantiene el disco entre arranques. No usar datos reales. Los 24 GiB virtuales tienen un límite de 2 GiB comprimidos y necesitan memoria adicional para QEMU. Si se supera el límite se produce un error de escritura simulado. Cerrar QEMU y después pulsar Ctrl+C en la primera terminal descarta la instalación.
+El proceso de la primera terminal mantiene el disco entre arranques. No usar datos reales. Los 24 GiB virtuales tienen un límite de 3 GiB comprimidos y necesitan memoria adicional para QEMU. Si se supera el límite se produce un error de escritura simulado. Cerrar QEMU y después pulsar Ctrl+C en la primera terminal descarta la instalación.
 
 ## Referencia histórica: Debian 12 (0.3 y 0.4)
 
-Las secciones siguientes documentan el flujo anterior de Debian 12. Para generar la 0.10 usa [Construir y probar la 0.10](#construir-y-probar-la-010), no `make iso`.
+Las secciones siguientes documentan el flujo anterior de Debian 12. Para generar la 0.11 usa [Construir y probar la 0.11](#construir-y-probar-la-011), no `make iso`.
 
 - 0.3: Calamares pide confirmación y antes de particionar revisa SMART y el registro de E/S del arranque. Como todavía no conoce el destino, un fallo en cualquier disco salvo el medio Live detiene la instalación. SMART no disponible no equivale a fallo ni garantiza un disco sano.
 - Diagnóstico manual sin escribir en los discos examinados: `sudo python3 /usr/local/sbin/macde-check`. Registro temporal en `/var/log/macde-check.log` del Live.

@@ -1,0 +1,303 @@
+#!/usr/bin/python3 -I
+"""Offline rescue for Live only. Never accept arbitrary device paths from the UI."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess as sp
+import sys
+import tempfile
+import zlib
+
+ESP = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+
+
+def require(ok, why):
+    if not ok:
+        raise ValueError(why)
+
+
+def out(*args):
+    return sp.check_output(args, text=True, stderr=sp.STDOUT, timeout=90).strip()
+
+
+def disks():
+    fields = "NAME,TYPE,PATH,MODEL,SERIAL,SIZE,RO,UUID,MOUNTPOINTS,PARTTYPE,FSTYPE,LOG-SEC"
+    return [d for d in json.loads(out("lsblk", "-Jb", "-o", fields))["blockdevices"]
+            if d["type"] == "disk" and d["size"] > 0]
+
+
+def idle(d):
+    return all(not any(p["mountpoints"]) and not p.get("children") and p["type"] == "part"
+               for p in d.get("children", [])) and not any(d["mountpoints"])
+
+
+def health(dev):
+    name = Path(dev).name
+    log = out("dmesg")
+    errors = [line for line in log.splitlines() if re.search(r"\b" + re.escape(name) + r"(p?\d+)?\b", line)
+              and re.search("I/O error|medium error|write error|critical target|Buffer I/O", line, re.I)]
+    smart = sp.run(["smartctl", "-j", "-H", dev], capture_output=True, timeout=30)
+    status = json.loads(smart.stdout).get("smart_status", {}).get("passed")
+    return status, errors
+
+
+def guard(dev):
+    d = next((d for d in disks() if d["path"] == dev), None)
+    require(d and idle(d) and not d["ro"], "Disco ocupado o protegido / busy or read-only")
+    status, errors = health(dev)
+    require(status is not False and not errors, "SMART / I/O: solo rescate / rescue only")
+
+
+def gpt_copy(stream, sector, count, index):
+    stream.seek(index * sector)
+    header = stream.read(sector)
+    if header[:8] != b"EFI PART":
+        return None
+    size, crc = struct.unpack_from("<II", header, 12)
+    if size != 92 or zlib.crc32(header[:16] + bytes(4) + header[20:size]) != crc:
+        return None
+    here, other, start, end, guid, pos, n, width, expected = struct.unpack_from("<QQQQ16sQIII", header, 24)
+    require((here, other) == (index, count - index), "GPT geometry")
+    require(n == 128 and width == 128, "Unsupported GPT entry layout")
+    blocks = n * width // sector
+    require(pos == (2 if here == 1 else count - blocks - 1)
+            and blocks + 2 <= start <= end < count - blocks - 1, "GPT bounds")
+    stream.seek(pos * sector)
+    entries = stream.read(n * width)
+    if len(entries) != n * width or zlib.crc32(entries) != expected:
+        return None
+    ranges = []
+    for i in range(0, len(entries), width):
+        if entries[i:i+16] != bytes(16):
+            a, b = struct.unpack_from("<QQ", entries, i+32)
+            require(start <= a <= b <= end and all(b < x or a > y for x, y in ranges),
+                    "GPT overlap")
+            ranges.append((a, b))
+    require(ranges, "Empty GPT")
+    return guid.hex(), start, end, hashlib.sha256(entries).hexdigest()
+
+
+def tables(d):
+    sector = d["log-sec"]
+    require(sector in (512, 4096), "Unsupported sector size")
+    count = d["size"] // sector
+    with open(d["path"], "rb") as stream:
+        mbr = stream.read(512)
+        require(mbr[510:] == b"\x55\xaa" and mbr[450:510:16] == b"\xee\0\0\0",
+                "Hybrid or invalid protective MBR")
+        copies = [gpt_copy(stream, sector, count, i) for i in (1, count - 1)]
+    require(any(copies) and (not all(copies) or copies[0] == copies[1]), "Ambiguous GPT")
+    return copies
+
+
+def digest(path):
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def esp_of(d):
+    parts = [p for p in d.get("children", []) if p["parttype"] == ESP]
+    require(len(parts) == 1 and parts[0]["fstype"] == "vfat", "No unique FAT ESP")
+    return parts[0]
+
+
+def save(d, directory, with_efi):
+    current = tables(d)
+    folder = Path(tempfile.mkdtemp(prefix="macde-", dir=directory))
+    print(folder, flush=True)
+    dev = d["path"]
+    sp.run(["sgdisk", "--backup=" + str(folder / "gpt.bin"), dev], check=True)
+    manifest = dict(size=d["size"], sector=d["log-sec"], serial=d["serial"],
+                    gpt=next(c for c in current if c), files={})
+    with open(dev, "rb") as disk:
+        for name, offset in (("first", 0), ("last", d["size"] - 34*d["log-sec"])):
+            disk.seek(offset)
+            (folder / name).write_bytes(disk.read(34*d["log-sec"]))
+    if with_efi:
+        esp = esp_of(d)
+        manifest["efi"] = esp["uuid"]
+        image = folder / "efi.img"
+        with open(esp["path"], "rb") as src, image.open("xb") as dst:
+            shutil.copyfileobj(src, dst)
+        require(image.stat().st_size == esp["size"] and digest(image) == digest(esp["path"]), "EFI copy")
+    for file in folder.iterdir():
+        manifest["files"][file.name] = digest(file)
+    (folder / "metadata.json").write_text(json.dumps(manifest))
+    os.sync()
+    verify(folder, d)
+    return folder
+
+
+def verify(folder, d):
+    meta = json.loads((folder / "metadata.json").read_text())
+    require(meta["size"] == d["size"] and meta["sector"] == d["log-sec"]
+            and meta["serial"] == d["serial"], "Wrong disk")
+    for name in ("gpt.bin", "first", "last", *(["efi.img"] if "efi" in meta else [])):
+        file = folder / name
+        require(file.is_file() and not file.is_symlink() and file.stat().st_size
+                and digest(file) == meta["files"][name], "Invalid backup")
+    return meta
+
+
+def mirror(d, folder, original, damaged, source):
+    # GPT fdisk can normalize Calamares' aligned first usable LBA. Preserve it
+    # and all partition bytes, replacing only the corrupt mirror, header last.
+    count = d["size"] // 512
+    first = (folder / "first").read_bytes()
+    last = (folder / "last").read_bytes()
+    require(len(first) == len(last) == 34 * 512, "Short backup")
+    donor = (source / ("last" if damaged == 0 else "first")).read_bytes()
+    require(len(donor) == 34 * 512, "Short donor")
+    good = donor[-512:] if damaged == 0 else donor[512:1024]
+    entries = donor[512:-512] if damaged == 0 else donor[1024:]
+    here = 1 if damaged == 0 else count - 1
+    pos = 2 if damaged == 0 else count - 33
+    header = bytearray(good)
+    struct.pack_into("<QQ", header, 24, here, count - here)
+    struct.pack_into("<Q", header, 72, pos)
+    struct.pack_into("<I", header, 16, 0)
+    struct.pack_into("<I", header, 16, zlib.crc32(header[:92]))
+    writes = [(pos * 512, entries), (here * 512, header)]
+    with tempfile.TemporaryDirectory() as tmp:
+        trial = Path(tmp) / "trial.raw"
+        with trial.open("xb") as f:
+            f.write(first)
+            f.seek(d["size"] - len(last))
+            f.write(last)
+            for offset, data in writes:
+                f.seek(offset)
+                f.write(data)
+        require(tables(dict(d, path=str(trial))) == [original, original], "Invalid GPT preview")
+    guard(d["path"])
+    with open(d["path"], "r+b", buffering=0) as disk:
+        disk.seek(0)
+        require(disk.read(len(first)) == first, "GPT changed")
+        disk.seek(d["size"] - len(last))
+        require(disk.read(len(last)) == last, "GPT changed")
+        for offset, data in writes:
+            disk.seek(offset)
+            require(disk.write(data) == len(data), "Short GPT write")
+            os.fsync(disk.fileno())
+
+
+def rebuild(d, directory, source=None, mode="GPT"):
+    dev = d["path"]
+    guard(dev)
+    copies = tables(d)
+    original = next(c for c in copies if c)
+    if source is None:
+        require(copies.count(None) == 1, "GPT intact")
+    saved = save(d, directory, mode == "EFI")
+    source = source or saved
+    meta = verify(source, d)
+    require(meta["gpt"][0] == original[0], "Different disk GUID")
+    guard(dev)
+    require(tables(d) == copies, "GPT changed")
+    if mode == "EFI":
+        esp = esp_of(d)
+        image = source / "efi.img"
+        require(meta.get("efi") == esp["uuid"] and image.stat().st_size == esp["size"]
+                and list(original) == meta["gpt"], "Wrong ESP")
+        sp.run(["fsck.fat", "-n", image], check=True)
+        with image.open("rb") as src, open(esp["path"], "r+b") as dst:
+            shutil.copyfileobj(src, dst)
+            dst.flush()
+            os.fsync(dst.fileno())
+        require(digest(esp["path"]) == digest(image), "EFI verification failed")
+    else:
+        require(list(original) == meta["gpt"], "Partition layout changed; use TestDisk on clone")
+        require(d["log-sec"] == 512, "GPT writes require 512-byte logical sectors")
+        require(copies.count(None) == 1, "GPT intact; no write needed")
+        mirror(d, saved, original, copies.index(None), source)
+        os.sync()
+        require(tables(d) == [original, original], "GPT verification failed")
+        sp.run(["sgdisk", "--verify", dev], check=True)
+    guard(dev)
+    print("OK", saved)
+
+
+def choose(options):
+    require(options, "Sin destinos compatibles / no compatible targets")
+    for i, (label, _) in enumerate(options, 1):
+        print(i, label)
+    n = int(input("> "))
+    require(1 <= n <= len(options), "Invalid selection")
+    return options[n-1][1]
+
+
+def external(d):
+    options = []
+    for disk in disks():
+        if disk["path"] == d["path"]:
+            continue
+        for part in disk.get("children", []):
+            for path in part["mountpoints"]:
+                if path and path.startswith("/media/") and part["fstype"] == "ext4":
+                    options.append((path, Path(path)))
+    print("Destino externo ext4 montado / mounted external ext4")
+    return choose(options)
+
+
+def rescue(d, directory, action):
+    require(shutil.disk_usage(directory).free > d["size"], "Insufficient space")
+    folder = Path(tempfile.mkdtemp(prefix="macde-rescue-", dir=directory))
+    print(folder, flush=True)
+    image = folder / "disk.img"
+    sp.run(["ddrescue", "-n", d["path"], image, folder / "disk.map"], check=True)
+    if action == "lost":
+        sp.run(["testdisk", image], cwd=folder, check=True)
+    elif action == "files":
+        loop = out("losetup", "--find", "--show", "--partscan", "--sector-size", str(d["log-sec"]), image)
+        try:
+            sp.run(["udevadm", "settle"], check=True)
+            parts = json.loads(out("lsblk", "-J", "-o", "NAME,PATH,FSTYPE,MOUNTPOINTS", loop))
+            part = choose([(p["path"] + " " + p["fstype"], p)
+                           for p in parts["blockdevices"][0].get("children", [])
+                           if p["fstype"] in ("ext4", "vfat") and not any(p["mountpoints"])])
+            require(re.fullmatch(re.escape(loop) + r"p\d+", part["path"]), "Not a loop partition")
+            cmd = ["e2fsck", "-f"] if part["fstype"] == "ext4" else ["fsck.fat", "-r"]
+            require(sp.call([*cmd, part["path"]]) in (0, 1), "fsck failed")
+        finally:
+            sp.run(["losetup", "-d", loop], check=True)
+    print(folder)
+
+
+def main(action):
+    require(os.getuid() == 0 and "boot=live" in Path("/proc/cmdline").read_text().split(), "Live only")
+    os.umask(0o077)
+    os.chdir("/")
+    os.environ.clear()
+    os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C", TERM="xterm")
+    print("Disco desmontado / unmounted disk")
+    d = choose([(f"{p['path']} {p['model']} {p['serial']} {p['size']//2**20} MiB", p)
+                for p in disks() if idle(p)])
+    if action == "check":
+        print("SMART (None = N/D), I/O:", health(d["path"]))
+        print("GPT primary / secondary:", tables(d))
+        return
+    directory = external(d)
+    if action in ("clone", "lost", "files"):
+        return rescue(d, directory, action)
+    guard(d["path"])
+    if action == "backup":
+        return save(d, directory, True)
+    require(action in ("gpt", "restore"), "Unknown action")
+    source, mode = None, "GPT"
+    if action == "restore":
+        source = choose([(p.name, p) for p in directory.glob("macde-*")
+                         if not p.is_symlink() and (p / "metadata.json").is_file()])
+        mode = choose([("EFI", "EFI"), ("GPT", "GPT")])
+    print("Se sobrescribirá / overwrite:", mode, d["path"])
+    require(input("Confirma escribiendo / type " + d["path"] + ": ") == d["path"], "Cancelled")
+    rebuild(d, directory, source, mode)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1])
+    except (OSError, ValueError, sp.SubprocessError, KeyError, StopIteration) as exc:
+        sys.exit("STOP: " + str(exc))
