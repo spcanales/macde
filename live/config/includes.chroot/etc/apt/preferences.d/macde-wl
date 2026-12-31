@@ -1,0 +1,3 @@
+Package: firmware-b43-installer firmware-b43legacy-installer b43-fwcutter b43-openfwwf
+Pin: version *
+Pin-Priority: -1

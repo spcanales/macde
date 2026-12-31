@@ -1,8 +1,82 @@
-# MacDE Live ISO (GNOME)
+# MacDE 0.7 | Debian 13 con GNOME
 
-ISO live `amd64` basada en Debian 12 (Bookworm) para MacBook Intel 2011-2012, con GNOME, Calamares y build reproducible.
+ISO Live `amd64` para MacBook Intel 2011-2012. Permite probar GNOME desde USB antes de instalar con Calamares. **Versión candidata:** la instalación completa pasó en QEMU, pero falta validar los equipos físicos.
 
-## Estado actual
+## Novedades de la 0.7
+
+- Debian 13 Trixie con GNOME Core, dock inferior, botones de ventana a la izquierda y DING para los iconos del escritorio.
+- MacDE Control Center permite fijar el dock, ajustar animaciones, mostrar la batería y configurar gestos básicos del trackpad. Incluye accesos al asistente de firmware y a la salud de los discos.
+- Calamares incluye las dependencias Qt 6 de la presentación y los paquetes GRUB para instalar sin conexión. Se corrigió la eliminación de paquetes Live al finalizar.
+- Broadcom STA (`wl`) compilado con DKMS, microcódigo Intel, perfiles de energía y control de ventiladores con `mbpfan` en equipos Apple compatibles.
+- Firefox ESR, GNOME Notes, LibreOffice, VLC y Synaptic. La lista de paquetes está en [trixie.packages](installer/profiles/trixie.packages).
+
+## Validación de la ISO
+
+Imagen probada: `macde-0.7-amd64.iso` (1,3 GiB). SHA-256:
+
+```text
+c7d165038dceb86143ce04e210e94c672a13a2126536da13f68b0feec0a13fa1
+```
+
+En QEMU x86_64 con UEFI y sin red se comprobó el escritorio Live, la instalación con Calamares sobre un disco virtual vacío de 24 GiB y el arranque posterior **sin la ISO**. GNOME, el dock y MacDE Control Center abrieron desde el sistema instalado. Se verificaron la partición EFI en `/boot/efi`, la raíz ext4, la swap y el módulo `wl` para el kernel `6.12.123+deb13-amd64`. No hubo unidades systemd fallidas ni incidencias en `dpkg --audit`. Pasaron las 9 pruebas automatizadas.
+
+QEMU no prueba la conexión Wi-Fi Broadcom real. Antes de instalar en un MacBook, probar en Live la estabilidad del Wi-Fi, temperatura, suspensión y reanudación, brillo, sonido y trackpad. Hacer una copia de seguridad antes de particionar.
+
+## Construir y probar la 0.7
+
+Se necesita Docker con emulación amd64, un volumen temporal de 2100 MiB en RAM dentro de la VM de Docker y la imagen 0.4 en `build/images/live/macde-0.4-amd64.iso`. Se reutiliza su arranque híbrido, no su escritorio ni su kernel. El contenedor persistente `macde-trixie-amd64` conserva la instalación de paquetes. El contenedor `macde-media-13` usa memoria temporal para comprimir.
+
+```bash
+make test
+make trixie
+export ISO=build/images/live/macde-0.7-amd64.iso
+make cold
+make vm
+make release
+```
+
+`cold` arranca sin teclado ni ratón, sin red y sin disco de destino. Revisar las capturas en `build/qa/<sha256>/cold-*/`. Deben mostrar GNOME, el dock y exactamente un instalador. `vm` es una prueba diferente: requiere instalar manualmente en el disco temporal y confirmar el arranque posterior sin ISO. No ejecutar si no hay espacio para el sistema instalado.
+
+`make release` exige las capturas Live e instalada para el mismo SHA-256 y genera el archivo `.iso.sha256`. No publica la ISO en GitHub. La verificación requiere Python 3, `xorriso` y `unsquashfs`.
+
+Para incorporar cambios del repositorio, repetir `make trixie`. Para **solo reempaquetar** el contenedor ya preparado, usar `bash installer/trixie-build.sh --pack`. Esta opción no sincroniza archivos ni instala paquetes.
+
+### Prueba temporal con poco espacio
+
+Alternativa para un Mac con memoria suficiente. No usa discos físicos. En una terminal, desde la raíz del proyecto:
+
+```bash
+mkdir -p build/qa
+python3 installer/ramdisk.py build/qa/test.sock
+```
+
+En otra terminal, desde la misma carpeta, con Bash o zsh y QEMU de Homebrew:
+
+```bash
+fw=/opt/homebrew/share/qemu
+vars=$(mktemp build/qa/vars.XXXXXXXX)
+cp "$fw/edk2-i386-vars.fd" "$vars"
+vm=(qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 2816 -vga std -nic none -no-reboot -device qemu-xhci -device usb-tablet
+    -drive "if=pflash,format=raw,readonly=on,file=$fw/edk2-x86_64-code.fd"
+    -drive "if=pflash,format=raw,file=$vars"
+    -drive if=virtio,format=raw,file=nbd:unix:build/qa/test.sock)
+"${vm[@]}" -boot order=d -cdrom build/images/live/macde-0.7-amd64.iso
+# Tras completar la instalación y cerrar QEMU, arrancar sin ISO:
+"${vm[@]}" -boot order=c
+```
+
+El proceso de la primera terminal mantiene el disco entre arranques. No usar datos reales. Los 24 GiB virtuales tienen un límite de 2 GiB comprimidos y necesitan memoria adicional para QEMU. Si se supera el límite se produce un error de escritura simulado. Cerrar QEMU y después pulsar Ctrl+C en la primera terminal descarta la instalación.
+
+## Referencia histórica: Debian 12 (0.3 y 0.4)
+
+Las secciones siguientes documentan el flujo anterior de Debian 12. Para generar la 0.7 usa [Construir y probar la 0.7](#construir-y-probar-la-07), no `make iso`.
+
+- 0.3: Calamares pide confirmación y antes de particionar revisa SMART y el registro de E/S del arranque. Como todavía no conoce el destino, un fallo en cualquier disco salvo el medio Live detiene la instalación. SMART no disponible no equivale a fallo ni garantiza un disco sano.
+- Diagnóstico manual sin escribir en los discos examinados: `sudo python3 /usr/local/sbin/macde-check`. Registro temporal en `/var/log/macde-check.log` del Live.
+- Antes de desmontar se comprueban fstab y grub.cfg. En UEFI se exige una ESP montada en /boot/efi sobre GPT con ejecutable EFI. No sustituye la prueba de arranque.
+- 0.4: arranque Live UEFI comprobado en QEMU con escritorio GNOME, dock e instalador. No equivale a una instalación validada.
+
+### Escritorio de la 0.4
 
 - Escritorio: GNOME (`gdm3`, `gnome-shell`, `gnome-control-center`, `task-gnome-desktop`).
 - Sesión gráfica por defecto: Xorg (`WaylandEnable=false` en GDM para estabilidad en hardware/vm antiguos).
@@ -68,6 +142,12 @@ Salida:
 
 El contenedor `linux/amd64` es persistente por defecto (`macde-live-builder-amd64`) y reutiliza cachés en `build/docker-cache/`.
 
+## Variante histórica 0.4
+
+La base Docker de Debian 12 ya no se conserva en este equipo. Para Debian 13 usa `make trixie` o, si el contenedor ya está configurado y actualizado, `bash installer/trixie-build.sh --pack`. El modo `--pack` no sincroniza cambios del código ni instala paquetes. Conserva la ISO 0.4 como plantilla de arranque.
+
+`make remix` requiere los contenedores locales macde-update-04 y macde-pack-04, el volumen macde-root-04 y la ISO vmfix original en su ubicación actual. Reinstala macde-defaults y los controles de Calamares, comprime con Zstd y reemplaza `build/images/live/macde-0.4-amd64.iso`. No actualiza el kernel 6.1.0-44-amd64 ni sincroniza listas de paquetes. Para una base nueva usa `make iso`.
+
 ## Variables útiles
 
 ```bash
@@ -83,15 +163,23 @@ MACDE_DOCKER_PERSISTENT=0 ./installer/build-live-in-docker.sh
 # validar config sin build completo
 MACDE_SKIP_LB_BUILD=1 ./installer/build-live-in-docker.sh
 
-# habilitar WhiteSur durante build/postinstall (opcional)
-MACDE_ENABLE_WHITESUR=1 ./installer/build-live-in-docker.sh
 ```
 
-## Boot test en QEMU (copy/paste)
+## Iteración y pruebas
 
 ```bash
-ISO="/Users/sergio/Downloads/linux/macde/build/images/live/macde-live-amd64-amd64.hybrid.iso"; VM_DIR="$HOME/.cache/macde-qemu"; DISK="$VM_DIR/macde-live-test.qcow2"; FW=""; for p in /opt/homebrew/share/qemu/edk2-x86_64-code.fd /usr/local/share/qemu/edk2-x86_64-code.fd /opt/homebrew/share/qemu/OVMF_CODE.fd /usr/local/share/qemu/OVMF_CODE.fd; do [ -f "$p" ] && FW="$p" && break; done; mkdir -p "$VM_DIR"; [ -f "$DISK" ] || qemu-img create -f qcow2 "$DISK" 64G; if [ -n "$FW" ]; then qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 8192 -bios "$FW" -boot order=d -cdrom "$ISO" -drive if=virtio,format=qcow2,file="$DISK" -device qemu-xhci -device usb-kbd -device usb-tablet -nic user,model=virtio-net-pci -vga std -display cocoa -audiodev coreaudio,id=audio0 -device ich9-intel-hda -device hda-output,audiodev=audio0; else qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 8192 -boot order=d -cdrom "$ISO" -drive if=virtio,format=qcow2,file="$DISK" -device qemu-xhci -device usb-kbd -device usb-tablet -nic user,model=virtio-net-pci -vga std -display cocoa -audiodev coreaudio,id=audio0 -device ich9-intel-hda -device hda-output,audiodev=audio0; fi
+make test      # pruebas locales con discos y herramientas de build simulados
+make base      # opcional: fuerza regeneración de Debian sin generar ISO
+make iso       # crea la base si falta y exporta la ISO al host
+make verify    # requiere xorriso y unsquashfs
+make vm        # requiere QEMU, prueba UEFI asistida
+make release   # exige pruebas, verificación y capturas para el mismo SHA-256
+make clean     # conserva ISO y base del contenedor
 ```
+
+La base vive dentro del contenedor persistente. Recrearlo la elimina. Se invalida al cambiar live/, metadatos DEBIAN, scripts de construcción de la base, arquitectura, distribución o URLs de temas. Para actualizar paquetes de Debian sin cambiar esas entradas, usa `make base`. Los cambios visuales en macde-defaults se reinstalan en una copia de trabajo. Reserva espacio para ambas copias, cachés, ISO y disco virtual.
+
+Para una ruta distinta usa `make verify ISO="/ruta/imagen.iso"`. En macOS con Homebrew, QEMU busca el firmware en `/opt/homebrew/share/qemu` (ajustable con QEMU_FW). En `make vm`, confirma GNOME en la terminal al ver el dock. Instala en el disco virtual temporal y reinicia. QEMU vuelve sin ISO. Inicia sesión y confirma de nuevo. El disco virtual se descarta al terminar. Las capturas quedan en `build/qa/<sha256>/`. La revisión visual es humana, no automática. El objetivo release solo genera el checksum, no publica en GitHub.
 
 ## Configuración GNOME aplicada
 

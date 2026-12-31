@@ -1,7 +1,8 @@
 #!/bin/sh
 set -eu
 
-DRIVER_HELPER="/usr/sbin/isenkram-autoinstall-firmware"
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+DRIVER_HELPER="$(command -v isenkram-autoinstall-firmware || true)"
 
 if [ ! -x "$DRIVER_HELPER" ]; then
   if command -v zenity >/dev/null 2>&1; then

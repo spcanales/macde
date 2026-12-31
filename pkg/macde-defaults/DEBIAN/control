@@ -1,10 +1,10 @@
 Package: macde-defaults
-Version: 0.2.0
+Version: 0.4.0
 Section: x11
 Priority: optional
 Architecture: all
 Maintainer: Sergio <sergio@example.com>
-Depends: gdm3
+Depends: gdm3, python3-gi, gir1.2-adw-1, gir1.2-gtk-4.0
 Description: GNOME defaults for a macOS-inspired Debian install
  Applies system-wide GNOME defaults with WhiteSur theming, dock behavior,
  fonts, and hardware tweaks for Intel MacBook 2011-2012 systems.

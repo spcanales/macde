@@ -32,6 +32,23 @@ workspaces-only-on-primary=false
 
 [org/gnome/shell]
 enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ding@rastersoft.com']
+favorite-apps=['org.gnome.Nautilus.desktop', 'firefox-esr.desktop', 'org.gnome.Notes.desktop', 'libreoffice-writer.desktop', 'vlc.desktop', 'org.gnome.Terminal.desktop', 'macde-control.desktop']
 
 [org/gnome/shell/extensions/ding]
 icon-size='small'
+show-home=false
+show-trash=false
+
+[org/gnome/shell/extensions/dash-to-dock]
+disable-overview-on-startup=true
+dock-position='BOTTOM'
+extend-height=false
+dash-max-icon-size=48
+autohide=true
+intellihide=true
+show-mounts=false
+show-trash=true
+show-show-apps-button=false
+transparency-mode='FIXED'
+background-opacity=0.64
+animation-time=0.15

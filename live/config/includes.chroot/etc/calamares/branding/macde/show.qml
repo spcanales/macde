@@ -7,6 +7,7 @@ Presentation
 
     Timer {
         interval: 18000
+        running: true
         repeat: true
         onTriggered: presentation.goToNextSlide()
     }
@@ -24,7 +25,7 @@ Presentation
             anchors.top: hero.bottom
             width: 620
             wrapMode: Text.WordWrap
-            horizontalAlignment: Text.Center
+            horizontalAlignment: Text.AlignHCenter
             text: qsTr("MacDE installs Debian 12 with GNOME tuned for Intel MacBook 2011-2012.<br/>The live desktop is ready and the installed system keeps the same UX profile.")
         }
     }
@@ -53,7 +54,7 @@ Presentation
                 width: parent.width
                 wrapMode: Text.WordWrap
                 horizontalAlignment: Text.AlignHCenter
-                text: qsTr("The image also includes Broadcom Wi-Fi support, Intel microcode, TLP and mbpfan for the target MacBook.")
+                text: qsTr("MacDE includes Broadcom Wi-Fi support, Intel microcode and mbpfan for compatible MacBooks.")
             }
 
             Text {

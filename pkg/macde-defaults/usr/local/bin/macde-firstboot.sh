@@ -7,7 +7,6 @@ WALLPAPER_FILE="/usr/share/backgrounds/macde-mountain.svg"
 INSTALLER_DESKTOP_SOURCE="/usr/share/applications/install-debian.desktop"
 INSTALLER_DESKTOP_NAME="Install MacDE.desktop"
 EXTENSIONS="['dash-to-dock@micxgx.gmail.com', 'ding@rastersoft.com']"
-FAVORITES="['firefox-esr.desktop', 'org.gnome.Notes.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.Settings.desktop', 'vlc.desktop', 'libreoffice-writer.desktop']"
 GTK_THEME="Adwaita"
 ICON_THEME="Adwaita"
 CURSOR_THEME="Adwaita"
@@ -61,13 +60,15 @@ remove_duplicate_installer_shortcuts() {
   for candidate in "$desktop_dir"/*.desktop; do
     [ -e "$candidate" ] || continue
     [ "$candidate" = "$canonical" ] && continue
-    if grep -q '^Exec=install-debian' "$candidate" >/dev/null 2>&1; then
+    if grep -Eq '^Exec=(calamares-)?install-debian($| )' "$candidate" >/dev/null 2>&1; then
       rm -f "$candidate"
     fi
   done
 }
 
 ensure_installer_shortcut() {
+  [ -d /run/live/medium ] || return 0
+  command -v calamares >/dev/null 2>&1 || return 0
   [ -f "$INSTALLER_DESKTOP_SOURCE" ] || return 0
   desktop_dir="$(resolve_desktop_dir)"
   mkdir -p "$desktop_dir"
@@ -95,7 +96,6 @@ fi
 
 if command -v gsettings >/dev/null 2>&1; then
   set_if_possible org.gnome.shell enabled-extensions "$EXTENSIONS"
-  set_if_possible org.gnome.shell favorite-apps "$FAVORITES"
 
   set_if_possible org.gnome.desktop.background picture-uri "'file://$WALLPAPER_FILE'"
   set_if_possible org.gnome.desktop.background picture-uri-dark "'file://$WALLPAPER_FILE'"
@@ -116,7 +116,6 @@ if command -v gsettings >/dev/null 2>&1; then
   set_if_possible org.gnome.shell.extensions.dash-to-dock autohide "true"
   set_if_possible org.gnome.shell.extensions.dash-to-dock intellihide "true"
   set_if_possible org.gnome.shell.extensions.dash-to-dock show-show-apps-button "false"
-  set_if_possible org.gnome.shell.extensions.dash-to-dock transparency-mode "'DYNAMIC'"
   set_if_possible org.gnome.shell.extensions.dash-to-dock animation-time "0.15"
   set_if_possible org.gnome.shell.extensions.ding icon-size "'small'"
 fi

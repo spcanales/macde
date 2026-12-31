@@ -1,0 +1,88 @@
+#!/usr/bin/python3
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def output(*args):
+    return subprocess.check_output(args, text=True, errors="replace", timeout=30).strip()
+
+
+def live(node):
+    return ("/run/live/medium" in (node.get("mountpoints") or [])
+            or any(live(child) for child in node.get("children", [])))
+
+
+def diagnostics(disks, kernel, smart):
+    # The partition job has not published the selected target yet.
+    for disk in disks:
+        if disk["type"] != "disk" or live(disk):
+            continue
+        name = disk["name"]
+        health = smart("/dev/" + name)
+        print(name, "SMART:", {None: "N/D", True: "OK", False: "FAILED"}[health])
+        if health is False:
+            yield name + ": fallo SMART"
+        device = r"\b" + re.escape(name) + r"(?:p?\d+)?\b"
+        if any(re.search(device, line) and re.search(r"I/O error|medium error", line, re.I)
+               for line in kernel.splitlines()):
+            yield name + ": error de E/S durante este arranque"
+
+
+def smart_health(dev):
+    try:
+        result = subprocess.run(["smartctl", "-j", "-H", dev], timeout=15,
+                                stdout=subprocess.PIPE)
+        return json.loads(result.stdout).get("smart_status", {}).get("passed")
+    except (ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+def installed(root):
+    for file in ("boot/grub/grub.cfg", "etc/fstab"):
+        path = root / file
+        if not path.is_file() or not path.stat().st_size:
+            yield "Falta " + file
+    if not Path("/sys/firmware/efi").exists():
+        return
+    esp = root / "boot/efi"
+    source = output("findmnt", "-nr", "-M", str(esp), "-o", "SOURCE")
+    if output("lsblk", "-dnro", "PTTYPE", source) != "gpt":
+        yield "La particion EFI no esta en GPT"
+    if not any(p.stat().st_size for p in esp.glob("EFI/*/*.efi")
+               if p.name.lower() in ("grubx64.efi", "bootx64.efi")):
+        yield "No se encontro GRUB EFI"
+
+
+def main():
+    if len(sys.argv) == 2:
+        failures = list(installed(Path(sys.argv[1])))
+    else:
+        disks = json.loads(output("lsblk", "-J", "-o", "NAME,TYPE,MOUNTPOINTS"))
+        failures = list(diagnostics(disks["blockdevices"], output("dmesg"), smart_health))
+    if failures:
+        print(*failures, sep="\n")
+        if len(sys.argv) == 1:
+            print("Se revisan todos los discos excepto el medio live. Desconecte discos afectados.")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    import contextlib
+    import datetime
+    import io
+    report = io.StringIO()
+    with contextlib.redirect_stdout(report):
+        print(datetime.datetime.now().isoformat(), *sys.argv)
+        try:
+            status = main()
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            print(error)
+            status = 1
+    print(report.getvalue())
+    with open("/var/log/macde-check.log", "a") as log:
+        log.write(report.getvalue())
+    sys.exit(status)

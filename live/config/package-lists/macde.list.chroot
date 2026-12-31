@@ -33,6 +33,11 @@ wireplumber
 vlc
 fwupd
 dkms
+linux-headers-amd64
+smartmontools
+gsmartcontrol
+isenkram-cli
+zenity
 broadcom-sta-common
 broadcom-sta-dkms
 wireless-tools

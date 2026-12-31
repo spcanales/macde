@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+apps=/usr/share/applications
+if [ -x /usr/bin/calamares-install-debian ]; then
+    entry="$apps/install-debian.desktop"
+    sed 's/^Exec=install-debian$/Exec=calamares-install-debian/' "$entry" > "$entry.tmp"
+    mv "$entry.tmp" "$entry"
+    if ! grep -qx 'NoDisplay=true' "$apps/calamares-install-debian.desktop"; then
+        printf '\nNoDisplay=true\n' >> "$apps/calamares-install-debian.desktop"
+    fi
+else
+    test -x /usr/bin/install-debian
+fi

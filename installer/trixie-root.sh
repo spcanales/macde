@@ -1,0 +1,91 @@
+#!/bin/bash
+set -euo pipefail
+test -f /.dockerenv
+test "$(dpkg --print-architecture)" = amd64
+grep -qx VERSION_CODENAME=trixie /etc/os-release
+cd /project
+export DEBIAN_FRONTEND=noninteractive
+case "${1:-}" in
+  packages)
+    sed -i 's/^Components: main$/Components: main contrib non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources
+    apt-get update --error-on=any
+    mapfile -t packages < installer/profiles/trixie.packages
+    apt-get install -y --no-install-recommends "${packages[@]}"
+    apt-get clean
+    ;;
+  configure)
+    update-cracklib
+    cp -R --no-preserve=ownership live/config/includes.chroot/. /
+    sed -i -e 's/Debian 12 Bookworm/Debian 13 Trixie/g' -e 's/GNOME 12/GNOME 13/' -e '/shortVersion:/s/12/13/' /etc/calamares/branding/macde/branding.desc
+    sed -i 's/Debian 12 with/Debian 13 with/' /etc/calamares/branding/macde/show.qml
+    sed -i 's/ main non-free-firmware/ main contrib non-free non-free-firmware/g' /usr/share/calamares/helpers/calamares-sources-final
+    chown -R root:root /etc/calamares /usr/lib/calamares/modules/macde{pre,post}
+    sh live/config/hooks/live/030-calamares.hook.chroot
+    sh live/config/hooks/live/040-offline-packages.hook.chroot
+    pkg=$(mktemp -d)
+    cp -R pkg/macde-defaults/. "$pkg"
+    sed -i 's/^Version: .*/Version: 0.7.0/' "$pkg/DEBIAN/control"
+    dpkg-deb --root-owner-group --build "$pkg" /tmp/macde-defaults.deb
+    rm -rf "$pkg"
+    dpkg --force-confnew -i /tmp/macde-defaults.deb
+    dconf update
+    sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
+    locale-gen
+    systemctl set-default graphical.target
+    systemctl enable NetworkManager
+    test -f /usr/lib/systemd/system/gdm.service
+    ln -sfn /usr/lib/systemd/system/gdm.service /etc/systemd/system/display-manager.service
+    test -f /etc/systemd/system/basic.target.wants/live-config.service
+    test -x /usr/bin/calamares-install-debian
+    test -x /usr/lib/systemd/user-environment-generators/80-macde-qemu
+    test -f /etc/skel/.config/gnome-initial-setup-done
+    kernel=$(basename "$(readlink -f /vmlinuz)" | sed 's/^vmlinuz-//')
+    modinfo -k "$kernel" -n wl
+    update-initramfs -u -k "$kernel"
+    lsinitramfs "/boot/initrd.img-$kernel" > /tmp/initrd-files
+    grep -x scripts/live /tmp/initrd-files
+    ;;
+  media)
+    mkdir -p /tmp/media/{pool/main,dists/trixie/main/binary-amd64}
+    cd /tmp/media/pool/main
+    apt-get download grub-efi grub-efi-amd64 grub-pc
+    cd /tmp/media
+    dpkg-scanpackages pool /dev/null > dists/trixie/main/binary-amd64/Packages
+    gzip -kc dists/trixie/main/binary-amd64/Packages > dists/trixie/main/binary-amd64/Packages.gz
+    ;;
+  stream)
+    cd /
+    for tool in mkfs.ext4 mkfs.fat unsquashfs sgdisk grub-install efibootmgr; do
+      command -v "$tool" >&2
+    done
+    test -z "$(dpkg --audit)"
+    for suffix in hwm pwd pwi; do
+      test -s "/var/cache/cracklib/cracklib_dict.$suffix"
+    done
+    test -x /usr/local/bin/macde-control
+    test -f /tmp/initrd-files
+    staging=$(mktemp -d)
+    trap 'rm -rf "$staging"' EXIT
+    mkdir -p "$staging"/{etc/apt/sources.list.d,tmp,dev,proc,sys,run}
+    chmod 1777 "$staging/tmp"
+    touch "$staging"/etc/{machine-id,resolv.conf}
+    printf '127.0.0.1 localhost\n127.0.1.1 macde-live\n::1 localhost\n' > "$staging/etc/hosts"
+    printf 'macde-live\n' > "$staging/etc/hostname"
+    printf 'deb http://deb.debian.org/debian trixie main contrib non-free non-free-firmware\n' > "$staging/etc/apt/sources.list.d/base.list"
+    tar --numeric-owner --xattrs --xattrs-include='security.capability' --one-file-system \
+      --exclude='./.dockerenv' --exclude='./project' --exclude='./tmp' --exclude='./proc' \
+      --exclude='./sys' --exclude='./dev' --exclude='./run' --exclude='./root/.*history' \
+      --exclude='./etc/hosts' --exclude='./etc/hostname' --exclude='./etc/resolv.conf' \
+      --exclude='./etc/xdg/autostart/calamares-desktop-icon.desktop' \
+      --exclude='./etc/machine-id' --exclude='./etc/apt/sources.list.d/debian.sources' \
+      --exclude='./etc/apt/apt.conf.d/docker-*' --exclude='./etc/dpkg/dpkg.cfg.d/docker' \
+      --exclude='./usr/sbin/policy-rc.d' --exclude='./etc/apt/apt.conf.d/01autoremove-kernels' \
+      --exclude='./var/lib/dbus/machine-id' --exclude='./var/lib/dkms/mok.*' \
+      --exclude='./etc/ssh/ssh_host_*' --exclude='./etc/ssl/private/*' \
+      --exclude='./var/log/*' --exclude='./var/cache/apt/*' --exclude='./var/lib/apt/lists/*' \
+      --exclude='./calamares-settings-debian*.deb' --exclude='./var/lib/systemd/random-seed' \
+      -cf - . -C "$staging" etc/machine-id etc/resolv.conf etc/hostname etc/hosts \
+      etc/apt/sources.list.d/base.list tmp dev proc sys run
+    ;;
+  *) exit 2 ;;
+esac

@@ -1,0 +1,73 @@
+#!/usr/bin/python3
+import subprocess
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gio, Gtk
+
+
+def model():
+    path = Path("/sys/class/dmi/id/product_name")
+    return path.read_text().strip() if path.is_file() else "MacDE"
+
+
+def activate(app):
+    if app.get_active_window():
+        app.get_active_window().present()
+        return
+    window = Adw.PreferencesWindow(application=app, title="MacDE", default_width=620,
+                                   default_height=680)
+    page = Adw.PreferencesPage(title="MacDE", icon_name="preferences-system-symbolic")
+    window.add(page)
+    desktop = Adw.PreferencesGroup(title="Escritorio", description=model())
+    page.add(desktop)
+    source = Gio.SettingsSchemaSource.get_default()
+    settings = {}
+    for name, key, title in (
+        ("org.gnome.shell.extensions.dash-to-dock", "dock-fixed", "Dock siempre visible"),
+        ("org.gnome.desktop.interface", "enable-animations", "Animaciones"),
+        ("org.gnome.desktop.interface", "show-battery-percentage", "Porcentaje de batería"),
+        ("org.gnome.desktop.peripherals.touchpad", "natural-scroll", "Desplazamiento natural"),
+        ("org.gnome.desktop.peripherals.touchpad", "tap-to-click", "Tocar para hacer clic"),
+    ):
+        schema = source.lookup(name, True)
+        if not schema or not schema.has_key(key):
+            continue
+        if name not in settings:
+            settings[name] = Gio.Settings.new(name)
+        row = Adw.ActionRow(title=title)
+        switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        settings[name].bind(key, switch, "active", Gio.SettingsBindFlags.DEFAULT)
+        row.add_suffix(switch)
+        row.set_activatable_widget(switch)
+        desktop.add(row)
+
+    def launch(row, command):
+        try:
+            subprocess.Popen(command)
+        except OSError as error:
+            window.add_toast(Adw.Toast(title=str(error)))
+
+    hardware = Adw.PreferencesGroup(title="Hardware y sistema")
+    page.add(hardware)
+    for title, command in (
+        ("Apariencia y fondo", ["gnome-control-center", "background"]),
+        ("Batería, brillo y suspensión", ["gnome-control-center", "power"]),
+        ("Teclado y atajos", ["gnome-control-center", "keyboard"]),
+        ("Wi-Fi", ["gnome-control-center", "wifi"]),
+        ("Instalar firmware faltante", ["/usr/local/bin/macde-drivers"]),
+        ("Salud de los discos", ["gsmartcontrol-root"]),
+    ):
+        row = Adw.ActionRow(title=title, activatable=True)
+        row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        row.connect("activated", launch, command)
+        hardware.add(row)
+    window.present()
+
+
+app = Adw.Application(application_id="org.macde.Control")
+app.connect("activate", activate)
+app.run(None)

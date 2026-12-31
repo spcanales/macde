@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=MacDE Control Center
+Name[es]=Centro de control MacDE
+Exec=macde-control
+Icon=preferences-system
+Type=Application
+Categories=Settings;System;
+Keywords=Apple;MacBook;Dock;Wi-Fi;Firmware;

@@ -32,21 +32,26 @@ if [ "${MACDE_DOCKER_REBUILD:-0}" = "1" ] || ! docker image inspect "$BUILDER_IM
   "$ROOT_DIR/installer/build-live-builder-image.sh"
 fi
 
-if [ "${MACDE_DOCKER_RECREATE:-0}" = "1" ]; then
+if [ "${MACDE_DOCKER_REBUILD:-0}" = 1 ] || [ "${MACDE_DOCKER_RECREATE:-0}" = "1" ]; then
   docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
 fi
 
 build_cmd='
+  set -euo pipefail
   BUILD_ROOT="${MACDE_BUILD_ROOT:-/var/cache/macde/workdir/macde-build}"
   mkdir -p "$BUILD_ROOT" /work/build/images/live
-  rsync -a --delete /work/ "$BUILD_ROOT"/
+  exec 9>/work/build/macde.lock
+  flock -n 9 || exit 75
+  rsync -a --chown=0:0 --delete --exclude=/build/ --exclude=/.git/ --exclude=.DS_Store --exclude=/*.deb --exclude=__pycache__/ /work/ "$BUILD_ROOT"/
 
   cd "$BUILD_ROOT"
   ./installer/build-live.sh
 
-  rsync -a "$BUILD_ROOT/build/macde-defaults_all.deb" /work/build/
-  rsync -a "$BUILD_ROOT/build/images/live/" /work/build/images/live/
-  chown -R "$LOCAL_UID:$LOCAL_GID" /work/build || true
+  rsync -a --chown="$LOCAL_UID:$LOCAL_GID" build/macde-defaults_all.deb /work/build/
+  if [ "$MACDE_SKIP_LB_BUILD" != 1 ] && [ "$MACDE_MODE" != base ]; then
+    iso="${IMAGE_NAME:-macde-live-$MACDE_ARCH}-$MACDE_ARCH.hybrid.iso"
+    rsync -a --checksum --chown="$LOCAL_UID:$LOCAL_GID" "build/images/live/$iso" /work/build/images/live/
+  fi
 '
 
 if [ "$PERSISTENT_CONTAINER" = "1" ]; then
@@ -74,6 +79,7 @@ if [ "$PERSISTENT_CONTAINER" = "1" ]; then
 
   echo "==> Contenedor persistente: $CONTAINER_NAME"
   docker exec \
+    -e MACDE_MODE="${MACDE_MODE:-iso}" \
     -e LOCAL_UID="$(id -u)" \
     -e LOCAL_GID="$(id -g)" \
     -e MACDE_ARCH="${MACDE_ARCH:-amd64}" \
@@ -92,6 +98,7 @@ else
   docker run --rm \
     --privileged \
     --platform linux/amd64 \
+    -e MACDE_MODE="${MACDE_MODE:-iso}" \
     -e LOCAL_UID="$(id -u)" \
     -e LOCAL_GID="$(id -g)" \
     -e MACDE_ARCH="${MACDE_ARCH:-amd64}" \
