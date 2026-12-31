@@ -1,6 +1,38 @@
-# MacDE 0.11 | Debian 13 con GNOME
+# MacDE 0.11.1 | Debian 13 con GNOME
 
-ISO Live `amd64` para MacBook Intel de 2011 y 2012. Candidata probada en QEMU, no en hardware físico. Haz un respaldo independiente antes de instalar o reparar.
+ISO Live `amd64` para MacBook Intel de 2011 y 2012. Haz un respaldo independiente antes de instalar o reparar.
+
+## Aplicaciones del dock en 0.11.1
+
+- [Puerto 0.13.0](https://github.com/spcanales/Puerto/releases/tag/v0.13.0) para terminal, SSH y SFTP, junto a Terminal de GNOME.
+- [Música 1.5.2](https://github.com/spcanales/Musica/releases/tag/v1.5.2) para la biblioteca local y streaming, junto a VLC. Incluye FFmpeg y Node.js. Los servicios en línea requieren conexión.
+- [Suprime Text 0.2.4](https://github.com/spcanales/suprime-text/releases/tag/v0.2.4) para texto y código, junto a Firefox.
+
+Estos favoritos se aplican al Live y a cuentas nuevas. No se sobrescribe el dock de usuarios que lo hayan personalizado.
+
+![MacDE 0.11.1 Live con los tres nuevos favoritos](docs/screenshots/macde-0.11.1-live.png)
+
+En el Live se comprobó la apertura desde el dock de [Puerto](docs/screenshots/macde-0.11.1-puerto.png), [Música](docs/screenshots/macde-0.11.1-musica.png) y [Suprime Text](docs/screenshots/macde-0.11.1-suprime.png).
+
+## Validación de la 0.11.1
+
+Calamares completó la instalación en QEMU x86_64 con UEFI, disco virtual de 24 GiB y red VirtIO con NAT. Al arrancar de nuevo sin la ISO, GNOME inició desde `/dev/vda2`. No se detectaron unidades fallidas en systemd ni incidencias en `dpkg --audit`.
+
+| Instalación finalizada | GNOME desde el disco, sin ISO |
+| --- | --- |
+| ![Calamares](docs/screenshots/macde-0.11.1-disk-complete.png) | ![Escritorio instalado](docs/screenshots/macde-0.11.1-disk-installed.png) |
+
+Desde el dock de la cuenta nueva se probaron las tres aplicaciones:
+
+- [Puerto](docs/screenshots/macde-0.11.1-disk-puerto.png): la terminal local mostró la interfaz Ethernet conectada y una respuesta HTTP 200 al consultar `https://deb.debian.org/`.
+- Música: se importó un WAV de prueba de dos minutos y la reproducción avanzó de [0:23](docs/screenshots/macde-0.11.1-disk-musica-start.png) a [0:40](docs/screenshots/macde-0.11.1-disk-musica.png).
+- [Suprime Text](docs/screenshots/macde-0.11.1-disk-suprime.png): se guardó `macde.txt`, se cerró el editor y se volvió a abrir el archivo con el contenido intacto.
+
+No se probaron sesiones remotas SSH/SFTP, streaming, salida audible ni hardware físico del MacBook.
+
+SHA-256 de `macde-0.11.1-amd64.iso`: `15149be13d2514ba2d1d8b920cee1177c8dab840edae2ef9191964772055a48d`.
+
+## Capturas de la 0.11
 
 ![Escritorio instalado sin selector de idioma](docs/screenshots/macde-0.11-installed.png)
 
@@ -16,7 +48,7 @@ ISO Live `amd64` para MacBook Intel de 2011 y 2012. Candidata probada en QEMU, n
 - La reinstalación de GRUB requiere GPT, raíz MacDE ext4 directa con `grub.cfg` válido y una EFI FAT dedicada en el mismo disco, identificadas por UUID en fstab. No admite cifrado, /boot separado ni cargadores desconocidos. El respaldo en el mismo disco no protege frente a una avería física.
 - El resto del menú abre un asistente en terminal. Desmonta el origen y monta un destino ext4 de otro disco en `/media/`. La reparación GPT requiere una copia válida, MBR protector no híbrido, sectores lógicos de 512 bytes y 128 entradas estándar. Comprueba el respaldo y ensaya el cambio en un archivo antes de escribir la copia dañada. La restauración solo acepta la misma disposición y GUID. Usa únicamente respaldos de confianza.
 - Si SMART indica fallo o hay errores de E/S registrados, no intentes reparaciones sobre el original. GNU ddrescue crea una imagen y un mapa externos. TestDisk y fsck trabajan sobre una copia, no sobre el dispositivo original. Un diagnóstico SMART no disponible no significa disco sano. Ninguna de estas herramientas corrige una avería física.
-- [Suprime Text 0.2.3](https://github.com/spcanales/suprime-text/releases/tag/v0.2.3) se incluye como editor adicional. El build completo descarga Linux x64 una vez en `build/suprime-0.2.3.tar.gz`. Los builds incrementales necesitan esa caché. El empaquetado comprueba su SHA-256 e incluye la licencia.
+- La 0.11 incorporó [Suprime Text 0.2.3](https://github.com/spcanales/suprime-text/releases/tag/v0.2.3) como editor adicional.
 - El panel de GNOME oculta el selector de idioma. Usa **Configuración > Teclado** o **Super+Espacio**.
 
 ## Validación de la 0.11
@@ -120,7 +152,9 @@ Haz una copia de seguridad antes de particionar. En el MacBook, abrir **MacDE Co
 3. Verificar brillo de pantalla y teclado, teclas multimedia, Fn, atajos Command, clic y desplazamiento. Revisar ventiladores con `systemctl status mbpfan` y temperaturas con `sensors`.
 4. Registrar modelo y controladores gráficos en uso, probar vídeo y monitor externo. La presencia de i915 y nouveau en la ISO no garantiza el cambio de GPU en equipos duales.
 
-## Construir y probar la 0.11
+## Construir y probar la 0.11.1
+
+El primer `make trixie` descarga los paquetes oficiales amd64 en `build/` y comprueba los SHA-256 fijados en [trixie-apps.sh](installer/trixie-apps.sh). Puerto y Música se instalan con APT; Suprime Text se empaqueta con su licencia en `macde-defaults`. Al migrar desde la 0.11 ejecuta el build completo una vez para instalar las dependencias nuevas.
 
 Se necesita Docker con emulación amd64, `xorriso` en el host y 2100 MiB temporales en RAM dentro de la VM de Docker. El contenedor persistente `macde-trixie-amd64` conserva la instalación de paquetes. El contenedor `macde-media-13` usa memoria temporal para comprimir.
 
@@ -129,7 +163,7 @@ Conserva `build/images/live/macde-boot-amd64.iso` (18 MiB). Es una plantilla hí
 ```bash
 make test
 make trixie
-export ISO=build/images/live/macde-0.11-amd64.iso
+export ISO=build/images/live/macde-0.11.1-amd64.iso
 make cold
 make vm
 make release
@@ -141,16 +175,16 @@ make release
 
 Para probar el Control Center en Debian 13 con una pantalla X disponible: `dbus-run-session -- python3 tests/gtk_smoke.py`.
 
-### Compilación incremental de la 0.11
+### Compilación incremental de la 0.11.1
 
 Si reutilizas el contenedor de la 0.9, ejecuta una vez con red `docker exec macde-trixie-amd64 bash /project/installer/trixie-locales.sh`. Recupera las traducciones de los paquetes instalados y genera las tres configuraciones regionales. Si Debian ya no ofrece esas versiones, usa `make trixie`.
 
-Para iterar sin descargar paquetes sobre el contenedor Debian 13 ya preparado, con la misma lista de paquetes y el repositorio GRUB local:
+Para iterar sin descargas, conserva el contenedor Debian 13 preparado, el repositorio GRUB local y los tres archivos de aplicaciones en `build/`:
 
 ```bash
 make test
 bash installer/trixie-build.sh --offline
-export ISO=build/images/live/macde-0.11-amd64.iso
+export ISO=build/images/live/macde-0.11.1-amd64.iso
 make verify
 ```
 
@@ -171,20 +205,23 @@ En otra terminal, desde la misma carpeta, con Bash o zsh y QEMU de Homebrew:
 fw=/opt/homebrew/share/qemu
 vars=$(mktemp build/qa/vars.XXXXXXXX)
 cp "$fw/edk2-i386-vars.fd" "$vars"
-vm=(qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 2816 -vga std -nic none -no-reboot -device qemu-xhci -device usb-tablet
+vm=(qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 4096 -vga std -no-reboot -device qemu-xhci -device usb-tablet
+    -nic user,model=virtio-net-pci -audiodev none,id=audio0 -device ich9-intel-hda -device hda-output,audiodev=audio0
     -drive "if=pflash,format=raw,readonly=on,file=$fw/edk2-x86_64-code.fd"
     -drive "if=pflash,format=raw,file=$vars"
     -drive if=virtio,format=raw,file=nbd:unix:build/qa/test.sock)
-"${vm[@]}" -boot order=d -cdrom build/images/live/macde-0.11-amd64.iso
+"${vm[@]}" -boot order=d -cdrom build/images/live/macde-0.11.1-amd64.iso
 # Tras completar la instalación y cerrar QEMU, arrancar sin ISO:
 "${vm[@]}" -boot order=c
 ```
+
+La VM tiene salida a Internet y audio virtual sin salida audible. Para aislarla, sustituye `-nic user,model=virtio-net-pci` por `-nic none`.
 
 El proceso de la primera terminal mantiene el disco entre arranques. No usar datos reales. Los 24 GiB virtuales tienen un límite de 3 GiB comprimidos y necesitan memoria adicional para QEMU. Si se supera el límite se produce un error de escritura simulado. Cerrar QEMU y después pulsar Ctrl+C en la primera terminal descarta la instalación.
 
 ## Referencia histórica: Debian 12 (0.3 y 0.4)
 
-Las secciones siguientes documentan el flujo anterior de Debian 12. Para generar la 0.11 usa [Construir y probar la 0.11](#construir-y-probar-la-011), no `make iso`.
+Las secciones siguientes documentan el flujo anterior de Debian 12. Para generar la 0.11.1 usa [Construir y probar la 0.11.1](#construir-y-probar-la-0111), no `make iso`.
 
 - 0.3: Calamares pide confirmación y antes de particionar revisa SMART y el registro de E/S del arranque. Como todavía no conoce el destino, un fallo en cualquier disco salvo el medio Live detiene la instalación. SMART no disponible no equivale a fallo ni garantiza un disco sano.
 - Diagnóstico manual sin escribir en los discos examinados: `sudo python3 /usr/local/sbin/macde-check`. Registro temporal en `/var/log/macde-check.log` del Live.

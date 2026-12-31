@@ -2,15 +2,16 @@
 set -euo pipefail
 pkg=${1:?package staging directory required}
 share="$pkg/usr/share"
-archive=/project/build/suprime-0.2.3.tar.gz
-echo "dcb5265acc2391b855a5d7825303783c44a14a892879cc91205d84f817929976  $archive" | sha256sum -c -
-editor=$(mktemp -d)
-trap 'rm -rf "$editor"' EXIT
-tar -xzf "$archive" -C "$editor" --strip-components=1
-install -Dm755 "$editor/suprime-text" "$pkg/usr/bin/suprime-text"
-install -Dm644 "$editor/LICENSE" "$share/doc/suprime-text/copyright"
-install -Dm644 "$editor/suprime-text.desktop" "$share/applications/suprime-text.desktop"
-install -Dm644 "$editor/suprime-text.png" "$share/pixmaps/suprime-text.png"
+source installer/trixie-apps.sh
+check_apps
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+tar -xzf "$editor" -C "$stage" --strip-components=1
+install -Dm755 "$stage/suprime-text" "$pkg/usr/bin/suprime-text"
+install -Dm644 "$stage/LICENSE" "$share/doc/suprime-text/copyright"
+install -Dm644 "$stage/suprime-text.desktop" "$share/applications/suprime-text.desktop"
+sed -i 's/^Categories=.*/Categories=Utility;TextEditor;/' "$share/applications/suprime-text.desktop"
+install -Dm644 "$stage/suprime-text.png" "$share/pixmaps/suprime-text.png"
 images="$share/backgrounds"
 theme="$share/plymouth/themes/macde"
 logo=live/config/includes.chroot/etc/calamares/branding/macde/macde-logo.svg

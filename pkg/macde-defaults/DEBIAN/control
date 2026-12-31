@@ -1,5 +1,5 @@
 Package: macde-defaults
-Version: 0.11.0
+Version: 0.11.1
 Section: x11
 Priority: optional
 Architecture: amd64

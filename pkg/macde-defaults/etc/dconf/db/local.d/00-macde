@@ -44,7 +44,7 @@ workspaces-only-on-primary=false
 
 [org/gnome/shell]
 enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ding@rastersoft.com', 'panel@macde.local']
-favorite-apps=['org.gnome.Nautilus.desktop', 'firefox-esr.desktop', 'org.gnome.Notes.desktop', 'libreoffice-writer.desktop', 'vlc.desktop', 'org.gnome.Terminal.desktop', 'macde-control.desktop']
+favorite-apps=['org.gnome.Nautilus.desktop', 'firefox-esr.desktop', 'suprime-text.desktop', 'org.gnome.Notes.desktop', 'libreoffice-writer.desktop', 'local.musica.player.desktop', 'vlc.desktop', 'Puerto.desktop', 'org.gnome.Terminal.desktop', 'macde-control.desktop']
 
 [org/gnome/shell/extensions/ding]
 icon-size='small'

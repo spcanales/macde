@@ -31,6 +31,9 @@ gnome-shell-extension-prefs
 gnome-shell-extension-desktop-icons-ng
 gnome-shell-extension-dashtodock
 gnome-terminal
+gnome-keyring
+desktop-file-utils
+nodejs
 firefox-esr
 bijiben
 libreoffice

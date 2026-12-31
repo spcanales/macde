@@ -5,6 +5,21 @@ test "$(dpkg --print-architecture)" = amd64
 grep -qx VERSION_CODENAME=trixie /etc/os-release
 cd /project
 export DEBIAN_FRONTEND=noninteractive
+source installer/trixie-apps.sh
+check_installed_apps() {
+    local app favorites
+    dpkg-query -W -f='${Version}' puerto | grep -Fx 0.13.0
+    dpkg-query -W -f='${Version}' musica | grep -Fx 1.5.2
+    suprime-text --version | grep -Fx 'Suprime Text 0.2.4'
+    favorites=$(gsettings get org.gnome.shell favorite-apps)
+    for app in Puerto local.musica.player suprime-text; do
+        desktop-file-validate "/usr/share/applications/$app.desktop"
+        grep -Fq "'$app.desktop'" <<< "$favorites"
+    done
+    for app in puerto musica ssh sftp secret-tool ffmpeg node; do
+        command -v "$app" >/dev/null
+    done
+}
 install_defaults() {
     local pkg
     pkg=$(mktemp -d)
@@ -17,6 +32,7 @@ install_defaults() {
     dconf compile /tmp/macde-gdm /usr/share/gdm/dconf
     gsettings get org.gnome.shell enabled-extensions | grep -F panel@macde.local
     gsettings get org.gnome.shell.extensions.dash-to-dock running-indicator-style | grep -Fx "'DOT'"
+    check_installed_apps
 }
 case "${1:-}" in
   desktop)
@@ -27,11 +43,12 @@ case "${1:-}" in
     install_defaults
     ;;
   packages)
+    check_apps
     bash installer/trixie-locales.sh --prepare
     sed -i 's/^Components: main$/Components: main contrib non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources
     apt-get update --error-on=any
     mapfile -t packages < installer/profiles/trixie.packages
-    apt-get install -y --no-install-recommends "${packages[@]}"
+    apt-get install -y --no-install-recommends "${packages[@]}" "./$puerto" "./$musica"
     bash installer/trixie-locales.sh
     apt-get clean
     ;;
@@ -78,6 +95,7 @@ case "${1:-}" in
     gzip -kc dists/trixie/main/binary-amd64/Packages > dists/trixie/main/binary-amd64/Packages.gz
     ;;
   stream)
+    check_installed_apps >&2
     for lang in en_US es_ES es_CL; do
       locale -a | grep -Fx "$lang.utf8" >&2
     done

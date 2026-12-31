@@ -84,6 +84,23 @@ def verify():
                     "smartmontools isenkram-cli gsmartcontrol gnome-shell-extension-dashtodock "
                     "gnome-shell-extension-desktop-icons-ng").split())
     errors = sorted(required - packages)
+    if "MACDE_011.1" in report:
+        errors += sorted({"puerto", "musica", "openssh-client", "libsecret-tools",
+                          "gnome-keyring", "ffmpeg", "nodejs"} - packages)
+        defaults = read("unsquashfs", "-o", offset, "-cat", ISO,
+                        "etc/dconf/db/local.d/00-macde")
+        favorites = next((line for line in defaults.splitlines() if line.startswith("favorite-apps=")), "")
+        for binary, launcher, icon in (
+            ("puerto", "Puerto", "icons/hicolor/128x128/apps/puerto.png"),
+            ("musica", "local.musica.player", "icons/hicolor/128x128/apps/local.musica.player.png"),
+            ("suprime-text", "suprime-text", "pixmaps/suprime-text.png"),
+        ):
+            if favorites.count(f"'{launcher}.desktop'") != 1:
+                errors.append("dock: " + launcher)
+            for path in (f"usr/bin/{binary}", f"usr/share/applications/{launcher}.desktop",
+                         f"usr/share/{icon}"):
+                if f"squashfs-root/{path}\n" not in files:
+                    errors.append(path)
     if "MACDE_011" in report:
         errors += sorted({"testdisk", "gddrescue", "gdisk", "smartmontools"} - packages)
         if "/usr/local/sbin/macde-rescue\n" not in files:
