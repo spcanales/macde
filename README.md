@@ -2,6 +2,20 @@
 
 ISO Live `amd64` para MacBook Intel de 2011 y 2012. Haz un respaldo independiente antes de instalar o reparar.
 
+## Descargar MacDE 0.11.1
+
+[Descargar ISO amd64 (1,38 GiB)](https://github.com/spcanales/macde/releases/download/v0.11.1/macde-0.11.1-amd64.iso) · [Descargar SHA-256](https://github.com/spcanales/macde/releases/download/v0.11.1/macde-0.11.1-amd64.iso.sha256) · [Notas de la versión](https://github.com/spcanales/macde/releases/tag/v0.11.1)
+
+En macOS, descarga ambos archivos en la misma carpeta y ejecuta allí:
+
+```bash
+shasum -a 256 -c macde-0.11.1-amd64.iso.sha256
+```
+
+El resultado debe ser `macde-0.11.1-amd64.iso: OK`. Si no coincide, no grabes la imagen.
+
+SHA-256 de la ISO: `15149be13d2514ba2d1d8b920cee1177c8dab840edae2ef9191964772055a48d`.
+
 ## Aplicaciones del dock en 0.11.1
 
 - [Puerto 0.13.0](https://github.com/spcanales/Puerto/releases/tag/v0.13.0) para terminal, SSH y SFTP, junto a Terminal de GNOME.
@@ -29,8 +43,6 @@ Desde el dock de la cuenta nueva se probaron las tres aplicaciones:
 - [Suprime Text](docs/screenshots/macde-0.11.1-disk-suprime.png): se guardó `macde.txt`, se cerró el editor y se volvió a abrir el archivo con el contenido intacto.
 
 No se probaron sesiones remotas SSH/SFTP, streaming, salida audible ni hardware físico del MacBook.
-
-SHA-256 de `macde-0.11.1-amd64.iso`: `15149be13d2514ba2d1d8b920cee1177c8dab840edae2ef9191964772055a48d`.
 
 ## Capturas de la 0.11
 
@@ -97,23 +109,9 @@ Tras reiniciar sin ISO, se verificaron [EFI, ext4, idiomas, extensiones y servic
 
 SHA-256 de la candidata probada, `macde-0.10-amd64.iso`: `afd903b278479e92ce9508ed146065bd12e39effa8c307feef9f44091efb6ff1`.
 
-## Descargar MacDE 0.9
-
-[Descargar ISO amd64 (1,33 GiB)](https://github.com/spcanales/macde/releases/download/v0.9/macde-0.9-amd64.iso) · [Descargar SHA-256](https://github.com/spcanales/macde/releases/download/v0.9/macde-0.9-amd64.iso.sha256) · [Notas de la versión](https://github.com/spcanales/macde/releases/tag/v0.9)
-
-En macOS, descarga los dos archivos en la misma carpeta y ejecuta allí:
-
-```bash
-shasum -a 256 -c macde-0.9-amd64.iso.sha256
-```
-
-El resultado debe ser `macde-0.9-amd64.iso: OK`. SHA-256 de la ISO probada:
-
-```text
-208b6fc669646dbf867726cc83608158c39b1e59ff7fc7517b6fc0651704529d
-```
-
 ## Archivo de la 0.9
+
+[ISO, SHA-256 y notas de MacDE 0.9](https://github.com/spcanales/macde/releases/tag/v0.9)
 
 Escritorio GNOME tras iniciar desde el disco instalado, sin la ISO. Todas las capturas son de la 0.9 en QEMU.
 
