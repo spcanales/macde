@@ -2,8 +2,8 @@
 color-scheme='prefer-light'
 clock-format='24h'
 enable-hot-corners=false
-font-name='Inter 10'
-document-font-name='Inter 10'
+font-name='Inter 11'
+document-font-name='Inter 11'
 monospace-font-name='JetBrains Mono 10'
 gtk-theme='Adwaita'
 icon-theme='Adwaita'
@@ -21,7 +21,16 @@ picture-uri='file:///usr/share/backgrounds/macde-mountain.svg'
 button-layout='close,minimize,maximize:'
 theme='Adwaita'
 
+[org/gnome/desktop/wm/keybindings]
+close=['<Alt>F4', '<Super>w']
+minimize=['<Super>h', '<Super>m']
+
+[org/gnome/shell/keybindings]
+toggle-message-tray=['<Super>v']
+
 [org/gnome/desktop/peripherals/touchpad]
+two-finger-scrolling-enabled=true
+disable-while-typing=true
 tap-to-click=true
 natural-scroll=true
 click-method='fingers'
@@ -43,12 +52,14 @@ show-trash=false
 disable-overview-on-startup=true
 dock-position='BOTTOM'
 extend-height=false
-dash-max-icon-size=48
+dash-max-icon-size=44
+custom-theme-shrink=true
+dock-fixed=false
 autohide=true
 intellihide=true
 show-mounts=false
 show-trash=true
-show-show-apps-button=false
+show-show-apps-button=true
 transparency-mode='FIXED'
-background-opacity=0.64
-animation-time=0.15
+background-opacity=0.72
+animation-time=0.18

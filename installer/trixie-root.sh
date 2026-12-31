@@ -24,11 +24,16 @@ case "${1:-}" in
     sh live/config/hooks/live/040-offline-packages.hook.chroot
     pkg=$(mktemp -d)
     cp -R pkg/macde-defaults/. "$pkg"
-    sed -i 's/^Version: .*/Version: 0.7.0/' "$pkg/DEBIAN/control"
+    bash installer/trixie-brand.sh "$pkg"
     dpkg-deb --root-owner-group --build "$pkg" /tmp/macde-defaults.deb
     rm -rf "$pkg"
     dpkg --force-confnew -i /tmp/macde-defaults.deb
     dconf update
+    plymouth-set-default-theme macde
+    printf 'plymouth_theme: macde\n' > /etc/calamares/modules/plymouthcfg.conf
+    dconf compile /tmp/macde-gdm /usr/share/gdm/dconf
+    test -x /usr/bin/gnome-firmware
+    test -x /usr/bin/gnome-software
     sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
     locale-gen
     systemctl set-default graphical.target
@@ -40,10 +45,15 @@ case "${1:-}" in
     test -x /usr/lib/systemd/user-environment-generators/80-macde-qemu
     test -f /etc/skel/.config/gnome-initial-setup-done
     kernel=$(basename "$(readlink -f /vmlinuz)" | sed 's/^vmlinuz-//')
-    modinfo -k "$kernel" -n wl
+    for driver in wl applesmc coretemp hid_apple bcm5974 i915 nouveau snd_hda_intel; do
+      modinfo -k "$kernel" -n "$driver"
+    done
+    systemctl is-enabled mbpfan
+    test -x /usr/local/bin/macde-hardware
     update-initramfs -u -k "$kernel"
     lsinitramfs "/boot/initrd.img-$kernel" > /tmp/initrd-files
     grep -x scripts/live /tmp/initrd-files
+    grep -Fx usr/share/plymouth/themes/macde/watermark.png /tmp/initrd-files
     ;;
   media)
     mkdir -p /tmp/media/{pool/main,dists/trixie/main/binary-amd64}

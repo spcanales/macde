@@ -1,6 +1,12 @@
 #!/usr/bin/python3
+import os
+import sys
 import subprocess
 from pathlib import Path
+
+# Avoid a second software-rendering layer on emulated GPUs.
+if os.environ.get("GALLIUM_DRIVER") == "softpipe":
+    os.environ.setdefault("GSK_RENDERER", "cairo")
 
 import gi
 
@@ -18,20 +24,38 @@ def activate(app):
     if app.get_active_window():
         app.get_active_window().present()
         return
-    window = Adw.PreferencesWindow(application=app, title="MacDE", default_width=620,
-                                   default_height=680)
-    page = Adw.PreferencesPage(title="MacDE", icon_name="preferences-system-symbolic")
-    window.add(page)
-    desktop = Adw.PreferencesGroup(title="Escritorio", description=model())
+    window = Adw.ApplicationWindow(application=app, title="MacDE", default_width=660,
+                                   default_height=660)
+    overlay = Adw.ToastOverlay()
+    window.set_content(overlay)
+    layout = Adw.ToolbarView()
+    overlay.set_child(layout)
+    stack = Adw.ViewStack()
+    layout.set_content(stack)
+    header = Adw.HeaderBar()
+    header.set_title_widget(Adw.ViewSwitcher(stack=stack))
+    layout.add_top_bar(header)
+
+    def add_tab(tab, name):
+        stack.add_titled_with_icon(tab, name, tab.get_title(), tab.get_icon_name())
+
+    welcome = Adw.PreferencesPage(title="Inicio", icon_name="go-home-symbolic")
+    add_tab(welcome, "welcome")
+    page = Adw.PreferencesPage(title="Escritorio", icon_name="preferences-desktop-wallpaper-symbolic")
+    add_tab(page, "desktop")
+    desktop = Adw.PreferencesGroup(title="Preferencias", description="Command + M minimiza. Command + W cierra la ventana.")
     page.add(desktop)
     source = Gio.SettingsSchemaSource.get_default()
     settings = {}
     for name, key, title in (
         ("org.gnome.shell.extensions.dash-to-dock", "dock-fixed", "Dock siempre visible"),
+        ("org.gnome.shell.extensions.dash-to-dock", "show-show-apps-button", "Mostrar aplicaciones"),
         ("org.gnome.desktop.interface", "enable-animations", "Animaciones"),
         ("org.gnome.desktop.interface", "show-battery-percentage", "Porcentaje de batería"),
         ("org.gnome.desktop.peripherals.touchpad", "natural-scroll", "Desplazamiento natural"),
         ("org.gnome.desktop.peripherals.touchpad", "tap-to-click", "Tocar para hacer clic"),
+        ("org.gnome.desktop.peripherals.touchpad", "two-finger-scrolling-enabled", "Desplazar con dos dedos"),
+        ("org.gnome.desktop.peripherals.touchpad", "disable-while-typing", "Desactivar al escribir"),
     ):
         schema = source.lookup(name, True)
         if not schema or not schema.has_key(key):
@@ -49,25 +73,74 @@ def activate(app):
         try:
             subprocess.Popen(command)
         except OSError as error:
-            window.add_toast(Adw.Toast(title=str(error)))
+            overlay.add_toast(Adw.Toast(title=str(error)))
 
-    hardware = Adw.PreferencesGroup(title="Hardware y sistema")
-    page.add(hardware)
+    def action(section, title, *command):
+        row = Adw.ActionRow(title=title, activatable=True)
+        row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        row.connect("activated", launch, command)
+        section.add(row)
+
+    setup = Adw.PreferencesGroup(title="Bienvenido a MacDE",
+        description="Configura tu equipo. Puedes volver a esta página desde el dock.")
+    welcome.add(setup)
+    for title, panel in (("1. Conectar a Wi-Fi", "wifi"), ("2. Idioma y formatos", "region"),
+                         ("3. Teclado y atajos", "keyboard"), ("4. Fondo y estilo", "background")):
+        action(setup, title, "gnome-control-center", panel)
+    action(setup, "5. Revisar controladores", "/usr/local/bin/macde-drivers")
+
+    def finish(button):
+        state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "macde"
+        try:
+            state.mkdir(parents=True, exist_ok=True)
+            (state / "welcome.done").touch()
+        except OSError as error:
+            overlay.add_toast(Adw.Toast(title=str(error)))
+            return
+        window.close()
+
+    done = Gtk.Button(label="Finalizar configuración", margin_top=16, halign=Gtk.Align.CENTER)
+    done.add_css_class("suggested-action")
+    done.connect("clicked", finish)
+    setup.add(done)
+    dock = settings.get("org.gnome.shell.extensions.dash-to-dock")
+    if dock:
+        design = Adw.PreferencesGroup(title="Dock", description="Los cambios se aplican al instante.")
+        page.add(design)
+        for key, label, low, high, step in (
+            ("dash-max-icon-size", "Tamaño de iconos (px)", 24, 72, 2),
+            ("background-opacity", "Opacidad", 0.1, 1.0, 0.05),
+        ):
+            row = Adw.SpinRow.new_with_range(low, high, step)
+            row.set_title(label)
+            row.set_digits(2 if high == 1 else 0)
+            dock.bind(key, row, "value", Gio.SettingsBindFlags.DEFAULT)
+            design.add(row)
+    system = Adw.PreferencesPage(title="Sistema", icon_name="preferences-system-symbolic")
+    add_tab(system, "system")
+    hardware = Adw.PreferencesGroup(title="Hardware", description=model())
+    system.add(hardware)
     for title, command in (
+        ("Diagnóstico del MacBook", ["/usr/local/bin/macde-hardware", "--gui"]),
         ("Apariencia y fondo", ["gnome-control-center", "background"]),
         ("Batería, brillo y suspensión", ["gnome-control-center", "power"]),
         ("Teclado y atajos", ["gnome-control-center", "keyboard"]),
         ("Wi-Fi", ["gnome-control-center", "wifi"]),
-        ("Instalar firmware faltante", ["/usr/local/bin/macde-drivers"]),
+        ("Controladores y firmware", ["/usr/local/bin/macde-drivers"]),
         ("Salud de los discos", ["gsmartcontrol-root"]),
     ):
-        row = Adw.ActionRow(title=title, activatable=True)
-        row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
-        row.connect("activated", launch, command)
-        hardware.add(row)
+        action(hardware, title, *command)
+    software = Adw.PreferencesGroup(title="Mantenimiento")
+    system.add(software)
+    action(software, "Actualizaciones del sistema", "gnome-software", "--mode=updates")
+    action(software, "Gestionar paquetes con Synaptic", "synaptic-pkexec")
+    action(software, "Ayuda y documentación", "xdg-open", "https://github.com/spcanales/macde")
+    stack.set_visible_child(welcome if "--welcome" in sys.argv else page)
     window.present()
+    return stack
 
 
-app = Adw.Application(application_id="org.macde.Control")
-app.connect("activate", activate)
-app.run(None)
+if __name__ == "__main__":
+    app = Adw.Application(application_id="org.macde.Control", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.connect("activate", activate)
+    sys.exit(app.run([sys.argv[0]]))

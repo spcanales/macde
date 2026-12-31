@@ -1,22 +1,75 @@
-#!/bin/sh
-set -eu
+#!/usr/bin/python3
+"""Interactive Debian firmware discovery. Never install during a scan."""
+import os
+import re
+import subprocess
 
-PATH=/usr/sbin:/usr/bin:/sbin:/bin
-DRIVER_HELPER="$(command -v isenkram-autoinstall-firmware || true)"
 
-if [ ! -x "$DRIVER_HELPER" ]; then
-  if command -v zenity >/dev/null 2>&1; then
-    zenity --error --text="isenkram no está instalado." || true
-  fi
-  exit 1
-fi
+def candidates(output):
+    return sorted({name for name in output.split()
+                   if re.fullmatch(r"firmware-[a-z0-9.+-]+", name)
+                   and "b43" not in name})
 
-if [ "$(id -u)" -eq 0 ]; then
-  exec "$DRIVER_HELPER"
-fi
 
-if command -v pkexec >/dev/null 2>&1; then
-  exec pkexec "$DRIVER_HELPER"
-fi
+def dialog(kind, message, *args):
+    return subprocess.run(["zenity", "--" + kind, "--title=Controladores y firmware",
+                           "--no-markup", "--width=460", "--text=" + message, *args],
+                          text=True, stdout=subprocess.PIPE)
 
-exec x-terminal-emulator -e sudo "$DRIVER_HELPER"
+
+def scan():
+    with subprocess.Popen(["zenity", "--progress", "--pulsate", "--no-cancel",
+                           "--title=MacDE", "--text=Buscando firmware en Debian…"],
+                          stdin=subprocess.PIPE) as progress:
+        try:
+            result = subprocess.run(["/usr/sbin/isenkram-autoinstall-firmware", "-l"],
+                                    text=True, capture_output=True, timeout=120)
+        finally:
+            progress.terminate()
+    if result.returncode and "did not find any firmware files requested" not in result.stderr:
+        dialog("error", "No se pudo completar el análisis.\n" + result.stderr[-450:])
+        return
+    names = candidates(result.stdout)
+    note = ("\nEl análisis es parcial: el registro del kernel está restringido."
+            if "unable to check dmesg" in result.stderr else "")
+    if not names:
+        dialog("info", "No se encontraron paquetes de firmware compatibles para proponer." + note)
+        return
+    chosen = dialog("list", "Selecciona paquetes para revisar. Se excluye b43." + note,
+                    "--checklist", "--print-column=2", "--separator=|",
+                    "--column=Instalar", "--column=Paquete",
+                    *[value for name in names for value in ("FALSE", name)])
+    selected = sorted(set(chosen.stdout.strip().split("|")) & set(names))
+    if chosen.returncode or not selected:
+        return
+    prompt = "Se instalarán estos paquetes y sus dependencias desde APT:\n" + "\n".join(selected)
+    if dialog("question", prompt, "--ok-label=Instalar", "--default-cancel").returncode:
+        return
+    result = subprocess.run(["pkexec", "/usr/bin/apt-get", "-y", "--no-remove", "install",
+                             *selected], text=True, capture_output=True)
+    if result.returncode == 0:
+        dialog("info", "Instalación completada. Reinicia para cargar el firmware.")
+    elif result.returncode != 126:
+        dialog("error", "No se pudo instalar. Revisa la red y actualiza los índices en Synaptic.\n"
+               + result.stderr[-450:])
+
+
+if __name__ == "__main__":
+    if os.environ.get("GALLIUM_DRIVER") == "softpipe":
+        os.environ.setdefault("GSK_RENDERER", "cairo")
+    choice = dialog("list", "Broadcom usa el controlador wl. Las búsquedas son manuales.",
+                    "--column=Herramienta", "Diagnóstico del equipo", "Buscar firmware faltante",
+                    "Firmware de dispositivos (fwupd)", "Paquetes de Debian (Synaptic)")
+    if not choice.returncode:
+        item = choice.stdout.strip()
+        if item == "Buscar firmware faltante":
+            try:
+                scan()
+            except (OSError, subprocess.TimeoutExpired) as error:
+                dialog("error", str(error))
+        else:
+            commands = {"Diagnóstico del equipo": ["/usr/local/bin/macde-hardware", "--gui"],
+                        "Firmware de dispositivos (fwupd)": ["gnome-firmware"],
+                        "Paquetes de Debian (Synaptic)": ["synaptic-pkexec"]}
+            if item in commands:
+                os.execvp(commands[item][0], commands[item])

@@ -17,6 +17,9 @@ iso:
 base:
 	MACDE_MODE=base ./installer/build-live-in-docker.sh
 test:
+	sh -n pkg/macde-defaults/usr/local/bin/macde-firstboot.sh
+	sh -n pkg/macde-defaults/etc/initramfs-tools/hooks/macde-watermark
+	bash -n installer/trixie-brand.sh
 	bash -n installer/trixie-boot.sh
 	bash -n installer/check-offline.sh
 	bash -n installer/trixie-build.sh

@@ -1,0 +1,61 @@
+#!/usr/bin/python3
+"""Read-only hardware snapshot, without serial numbers or network identifiers."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def read(path):
+    try:
+        return path.read_text().strip()
+    except OSError:
+        return ""
+
+
+def report(root):
+    lines = []
+
+    def add(label, values):
+        lines.append(label + ": " + (", ".join(filter(None, values)) or "sin datos"))
+
+    def driver(device):
+        link = device / "driver"
+        return link.resolve().name if link.is_symlink() else "sin controlador"
+
+    add("Modelo", [read(root / "class/dmi/id/product_name")])
+    add("Kernel", [os.uname().release])
+    add("Suspensión disponible", [read(root / "power/state")])
+    add("Modo de reposo", [read(root / "power/mem_sleep")])
+    for label, code in [("Gráficos", "0x03"), ("Red inalámbrica PCI", "0x0280")]:
+        add(label, [driver(p) for p in root.glob("bus/pci/devices/*")
+                    if read(p / "class").startswith(code)])
+    add("Wi-Fi", [f"{p.name}: {driver(p / 'device')} ({read(p / 'operstate')})"
+                  for p in root.glob("class/net/*") if (p / "wireless").exists()
+                  or (p / "phy80211").exists() or p.name.startswith("wl")])
+    add("Módulos activos", [m for m in ("wl", "b43", "b43legacy", "brcmsmac",
+        "hid_apple", "bcm5974", "applesmc", "coretemp", "snd_hda_intel")
+        if (root / "module" / m).is_dir()])
+    for label, pattern in [("Pantalla", "class/backlight/*"),
+                           ("Luz del teclado", "class/leds/*kbd_backlight")]:
+        add(label, [f"{p.name} {read(p / 'brightness')}/{read(p / 'max_brightness')}"
+                    for p in root.glob(pattern)])
+    add("Batería", [f"{read(p / 'capacity')}% ({read(p / 'status')})"
+                    for p in root.glob("class/power_supply/BAT*") if read(p / "capacity")])
+    sensors = list(root.glob("class/hwmon/hwmon*"))
+    add("Ventiladores", [v + " RPM" for p in sensors for f in p.glob("fan*_input")
+                         if (v := read(f)).isdigit()])
+    for p in sensors:
+        temps = [int(v) for f in p.glob("temp*_input") if (v := read(f)).isdigit()]
+        if temps:
+            add("Máxima actual " + read(p / "name"), [f"{max(temps)/1000:.1f} °C"])
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    snapshot = report(Path("/sys"))
+    if "--gui" in sys.argv:
+        subprocess.run(["zenity", "--info", "--no-markup", "--title=MacDE | Hardware",
+                        "--width=500", "--text=" + snapshot], check=False)
+    else:
+        print(snapshot)

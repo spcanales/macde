@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1600" viewBox="0 0 2560 1600">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#102541"/><stop offset=".48" stop-color="#52718c"/>
+      <stop offset=".65" stop-color="#ebad92"/><stop offset="1" stop-color="#223b59"/>
+    </linearGradient>
+    <linearGradient id="water" x2=".2" y2="1">
+      <stop stop-color="#88a0af"/><stop offset="1" stop-color="#10243b"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#ffdeb7" stop-opacity=".6"/><stop offset="1" stop-color="#ffc099" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H2560V1600H0Z"/>
+  <circle cx="1700" cy="820" r="640" fill="url(#halo)"/>
+  <circle cx="1700" cy="820" r="104" fill="#ffe5c2"/>
+  <path fill="#576980" d="M0 1040 970 650 1260 866 1440 824 1660 965 2060 785 2560 920V1110H0Z"/>
+  <path fill="#2e4861" d="M0 600 480 524 940 864 1310 929 1570 1060H0ZM2560 560 2170 700 2020 925 1610 1060H2560Z"/>
+  <path fill="url(#water)" d="M0 1050H2560V1600H0Z"/>
+  <path fill="#edc1a4" opacity=".68" d="M1580 1050H1810L1650 1078H1780L1620 1090H1730L1590 1120 1680 1099H1550L1710 1070H1620Z"/>
+  <path fill="#182f48" d="M0 740 495 874 820 1045 1330 1086 520 1170 0 1360ZM2560 740 2120 1030 1840 1140 2560 1250Z"/>
+  <path fill="#0e2236" d="M0 912 590 1150 910 1210 360 1290 0 1500ZM2560 1000 2100 1220 1600 1310 2560 1530Z"/>
+</svg>

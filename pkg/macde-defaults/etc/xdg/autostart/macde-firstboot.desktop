@@ -2,7 +2,7 @@
 Type=Application
 Version=1.0
 Name=MacDE Session Init
-Comment=Apply MacDE defaults and optional themes during GNOME session start
+Comment=Prepare the Live installer shortcut or open first-run setup
 Exec=/usr/local/bin/macde-firstboot.sh
 OnlyShowIn=GNOME;
 NoDisplay=true

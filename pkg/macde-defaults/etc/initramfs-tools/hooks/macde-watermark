@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+if [ "${1:-}" = prereqs ]; then
+    # Debian runs /etc hooks after all distribution hooks.
+    exit 0
+fi
+# Debian's two-step hook injects its own watermark into the initramfs.
+theme=/usr/share/plymouth/themes/macde
+if [ -f "$DESTDIR$theme/macde.plymouth" ]; then
+    cp "$theme/watermark.png" "$DESTDIR$theme/watermark.png"
+fi

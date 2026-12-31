@@ -2,7 +2,7 @@
 set -euo pipefail
 cd /stage
 src=/out/macde-boot-amd64.iso
-dest=/out/macde-0.7-amd64.iso
+dest=/out/macde-0.9-amd64.iso
 if [ "${1:-}" = --test ]; then
   dest=/out/macde-repack-test.iso
   test ! -e "$dest"
@@ -16,11 +16,11 @@ test -s "live/initrd.img-${kernel#vmlinuz-}"
 ln -sfn "$kernel" live/vmlinuz
 ln -sfn "initrd.img-${kernel#vmlinuz-}" live/initrd.img
 mkdir -p boot/grub isolinux .disk
-printf '%s\n' 'MacDE 0.7 Debian 13 Trixie amd64 Live' > .disk/info
+printf '%s\n' 'MacDE 0.9 Debian 13 Trixie amd64 Live' > .disk/info
 # Debian's 1190-broadcom-sta can blacklist wl after detecting a supported PCI ID.
 args='boot=live components live-config.nocomponents=broadcom-sta username=macde hostname=macde-live locales=en_US.UTF-8 keyboard-layouts=us'
 printf '%s\n' 'set default=0' 'set timeout=5' \
-  'menuentry "MacDE 0.7 - Debian 13 Live" {' \
+  'menuentry "MacDE 0.9 - Debian 13 Live" {' \
   "  linux /live/vmlinuz $args quiet splash" '  initrd /live/initrd.img' '}' \
   'menuentry "MacDE Live - diagnostics" {' \
   "  linux /live/vmlinuz $args" '  initrd /live/initrd.img' '}' > boot/grub/grub.cfg
@@ -36,7 +36,7 @@ test "$(df -Pk /out | awk 'END {print $4}')" -gt "$required" || {
   exit 1
 }
 xorriso -indev "$src" -outdev "$dest.partial" -boot_image any replay \
-  -volid MACDE_07 -map live /live -map .disk /.disk \
+  -volid MACDE_09 -map live /live -map .disk /.disk \
   -map dists /dists -map pool /pool -map boot/grub/grub.cfg /boot/grub/grub.cfg \
   -map isolinux/isolinux.cfg /isolinux/isolinux.cfg -map isolinux/live.cfg /isolinux/live.cfg \
   -map sha256sum.txt /sha256sum.txt

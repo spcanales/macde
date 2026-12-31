@@ -1,50 +1,63 @@
-# MacDE 0.7 | Debian 13 con GNOME
+# MacDE 0.9 | Debian 13 con GNOME
 
-ISO Live `amd64` para MacBook Intel 2011-2012. Permite probar GNOME desde USB antes de instalar con Calamares. **Versión candidata:** la instalación completa pasó en QEMU, pero falta validar los equipos físicos.
+ISO Live `amd64` para MacBook Intel de 2011 y 2012. Prueba GNOME desde USB antes de instalar con Calamares. **Versión candidata:** la instalación completa se validó en QEMU, no en un MacBook físico.
 
-## Descargar MacDE 0.7
+## Descargar MacDE 0.9
 
-[Descargar ISO amd64 (1,33 GiB)](https://github.com/spcanales/macde/releases/download/v0.7/macde-0.7-amd64.iso) · [Descargar SHA-256](https://github.com/spcanales/macde/releases/download/v0.7/macde-0.7-amd64.iso.sha256) · [Notas de la versión](https://github.com/spcanales/macde/releases/tag/v0.7)
+[Descargar ISO amd64 (1,33 GiB)](https://github.com/spcanales/macde/releases/download/v0.9/macde-0.9-amd64.iso) · [Descargar SHA-256](https://github.com/spcanales/macde/releases/download/v0.9/macde-0.9-amd64.iso.sha256) · [Notas de la versión](https://github.com/spcanales/macde/releases/tag/v0.9)
 
-Para verificar la ISO en macOS, descarga ambos archivos en la misma carpeta y ejecuta allí:
+En macOS, descarga los dos archivos en la misma carpeta y ejecuta allí:
 
 ```bash
-shasum -a 256 -c macde-0.7-amd64.iso.sha256
+shasum -a 256 -c macde-0.9-amd64.iso.sha256
+```
+
+El resultado debe ser `macde-0.9-amd64.iso: OK`. SHA-256 de la ISO probada:
+
+```text
+208b6fc669646dbf867726cc83608158c39b1e59ff7fc7517b6fc0651704529d
 ```
 
 ## MacDE en imágenes
 
-Capturas de la instalación de MacDE 0.7 en QEMU con arranque UEFI.
+Escritorio GNOME tras iniciar desde el disco instalado, sin la ISO. Todas las capturas son de la 0.9 en QEMU.
 
-**Escritorio GNOME tras reiniciar sin la ISO**
+![Escritorio de MacDE con fondo Mountain y dock inferior centrado](docs/screenshots/macde-0.9-installed.png)
 
-![Escritorio de MacDE con fondo de montañas, barra superior y dock inferior centrado](docs/screenshots/macde-0.7-desktop.png)
+| Arranque con Plymouth | Inicio de sesión con GDM |
+| --- | --- |
+| ![Pantalla de arranque de MacDE](docs/screenshots/macde-0.9-plymouth.png) | ![Selección de cuenta en GDM](docs/screenshots/macde-0.9-gdm.png) |
+| **Instalación con Calamares** | **Asistente de bienvenida** |
+| ![Calamares instalando en el disco virtual](docs/screenshots/macde-0.9-install.png) | ![Configuración inicial tras el primer acceso](docs/screenshots/macde-0.9-welcome.png) |
 
-**Instalación desde la sesión Live**
+## Novedades de la 0.9
 
-![Calamares muestra el progreso de la instalación de MacDE en el disco virtual](docs/screenshots/macde-0.7-calamares.png)
+- **Inicio** guía la configuración de Wi-Fi, idioma, teclado, fondo y controladores tras instalar. Pulsa **Finalizar configuración** para no repetir el asistente. En Live solo se prepara el acceso a Calamares.
+- **Escritorio** permite cambiar tamaño de iconos y opacidad del dock, animaciones y trackpad. GNOME recibe los valores iniciales desde dconf sin reescribirlos en cada cuenta.
+- **Sistema** abre Actualizaciones en GNOME Software, Synaptic y el diagnóstico. El gestor de firmware distingue entre paquetes de Debian sugeridos por Isenkram y actualizaciones de dispositivos compatibles con fwupd. No se instala nada al abrirlo.
+- El tema de inicio usa el logotipo de MacDE en GDM y Plymouth. En Apariencia se incluyen Mountain, Amanecer y Fiordo.
+- **Calamares** enlaza al [repositorio](https://github.com/spcanales/macde), a [problemas conocidos](https://github.com/spcanales/macde/issues) y a las [notas de cada versión](https://github.com/spcanales/macde/releases).
 
-## Novedades de la 0.7
+![Pestaña Sistema del Control Center con diagnóstico, firmware y actualizaciones](docs/screenshots/macde-0.9-control.png)
 
-- Debian 13 Trixie con GNOME Core, dock inferior, botones de ventana a la izquierda y DING para los iconos del escritorio.
-- MacDE Control Center permite fijar el dock, ajustar animaciones, mostrar la batería y configurar gestos básicos del trackpad. Incluye accesos al asistente de firmware y a la salud de los discos.
-- Calamares incluye las dependencias Qt 6 de la presentación y los paquetes GRUB para instalar sin conexión. Se corrigió la eliminación de paquetes Live al finalizar.
-- Broadcom STA (`wl`) compilado con DKMS, microcódigo Intel, perfiles de energía y control de ventiladores con `mbpfan` en equipos Apple compatibles.
-- Firefox ESR, GNOME Notes, LibreOffice, VLC y Synaptic. La lista de paquetes está en [trixie.packages](installer/profiles/trixie.packages).
+Incluye Firefox ESR, GNOME Notes, LibreOffice, VLC y Synaptic. Consulta la [lista de paquetes](installer/profiles/trixie.packages). Mantiene los ajustes de la 0.8: desplazamiento con dos dedos, bloqueo del trackpad al escribir, Command+W para cerrar y Command+M para minimizar. La sesión predeterminada usa Xorg.
 
-## Validación de la ISO
+## Validación de la 0.9
 
-Imagen probada: `macde-0.7-amd64.iso` (1,3 GiB). SHA-256:
+En QEMU x86_64 con UEFI y sin red se probó el Live, la instalación sin cifrado sobre un disco virtual vacío de 24 GiB y el reinicio **sin la ISO**. Se verificaron GDM, GNOME, la bienvenida, el Control Center, la apertura del gestor de firmware y el desbloqueo tras suspender y reanudar.
 
-```text
-c7d165038dceb86143ce04e210e94c672a13a2126536da13f68b0feec0a13fa1
-```
+Se comprobaron EFI en `/boot/efi`, raíz ext4, swap y el módulo Broadcom `wl` para el kernel `6.12.123+deb13-amd64`. No hubo servicios fallidos ni incidencias en `dpkg --audit`. Pasaron las 14 pruebas automatizadas. Quedan pendientes las actualizaciones en línea y las pruebas con hardware real.
 
-En QEMU x86_64 con UEFI y sin red se comprobó el escritorio Live, la instalación con Calamares sobre un disco virtual vacío de 24 GiB y el arranque posterior **sin la ISO**. GNOME, el dock y MacDE Control Center abrieron desde el sistema instalado. Se verificaron la partición EFI en `/boot/efi`, la raíz ext4, la swap y el módulo `wl` para el kernel `6.12.123+deb13-amd64`. No hubo unidades systemd fallidas ni incidencias en `dpkg --audit`. Pasaron las 9 pruebas automatizadas.
+### Prueba física
 
-QEMU no prueba la conexión Wi-Fi Broadcom real. Antes de instalar en un MacBook, probar en Live la estabilidad del Wi-Fi, temperatura, suspensión y reanudación, brillo, sonido y trackpad. Hacer una copia de seguridad antes de particionar.
+Haz una copia de seguridad antes de particionar. En el MacBook, abrir **MacDE Control Center > Sistema > Diagnóstico del MacBook** o ejecutar `macde-hardware` sin sudo. Antes de instalar:
 
-## Construir y probar la 0.7
+1. Confirmar que la interfaz Wi-Fi usa `wl`, no solo que existe el módulo. Probar varias horas de tráfico con batería y cargador. NetworkManager desactiva por defecto el ahorro de energía solo para `wl`; medir el impacto en autonomía.
+2. Guardar el trabajo, desconectar pantallas externas y probar tres ciclos de tapa. Comprobar imagen, Wi-Fi, sonido, teclado y trackpad al volver. La política de logind puede quedar delegada al escritorio.
+3. Verificar brillo de pantalla y teclado, teclas multimedia, Fn, atajos Command, clic y desplazamiento. Revisar ventiladores con `systemctl status mbpfan` y temperaturas con `sensors`.
+4. Registrar modelo y controladores gráficos en uso, probar vídeo y monitor externo. La presencia de i915 y nouveau en la ISO no garantiza el cambio de GPU en equipos duales.
+
+## Construir y probar la 0.9
 
 Se necesita Docker con emulación amd64, `xorriso` en el host y 2100 MiB temporales en RAM dentro de la VM de Docker. El contenedor persistente `macde-trixie-amd64` conserva la instalación de paquetes. El contenedor `macde-media-13` usa memoria temporal para comprimir.
 
@@ -53,7 +66,7 @@ Conserva `build/images/live/macde-boot-amd64.iso` (18 MiB). Es una plantilla hí
 ```bash
 make test
 make trixie
-export ISO=build/images/live/macde-0.7-amd64.iso
+export ISO=build/images/live/macde-0.9-amd64.iso
 make cold
 make vm
 make release
@@ -62,6 +75,19 @@ make release
 `cold` arranca sin teclado ni ratón, sin red y sin disco de destino. Revisar las capturas en `build/qa/<sha256>/cold-*/`. Deben mostrar GNOME, el dock y exactamente un instalador. `vm` es una prueba diferente: requiere instalar manualmente en el disco temporal y confirmar el arranque posterior sin ISO. No ejecutar si no hay espacio para el sistema instalado.
 
 `make release` exige las capturas Live e instalada para el mismo SHA-256 y genera el archivo `.iso.sha256`. No publica la ISO en GitHub. La verificación requiere Python 3, `xorriso` y `unsquashfs`.
+
+Para probar el Control Center en Debian 13 con una pantalla X disponible: `dbus-run-session -- python3 tests/gtk_smoke.py`.
+
+### Compilación incremental de la 0.9
+
+Para iterar sin descargar paquetes sobre el contenedor Debian 13 ya preparado, con la misma lista de paquetes y el repositorio GRUB local:
+
+```bash
+make test
+bash installer/trixie-build.sh --offline
+export ISO=build/images/live/macde-0.9-amd64.iso
+make verify
+```
 
 Para incorporar cambios del repositorio, repetir `make trixie`. Para **solo reempaquetar** el contenedor ya preparado, usar `bash installer/trixie-build.sh --pack`. Esta opción no sincroniza archivos ni instala paquetes.
 
@@ -84,7 +110,7 @@ vm=(qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 2816 -vga std -
     -drive "if=pflash,format=raw,readonly=on,file=$fw/edk2-x86_64-code.fd"
     -drive "if=pflash,format=raw,file=$vars"
     -drive if=virtio,format=raw,file=nbd:unix:build/qa/test.sock)
-"${vm[@]}" -boot order=d -cdrom build/images/live/macde-0.7-amd64.iso
+"${vm[@]}" -boot order=d -cdrom build/images/live/macde-0.9-amd64.iso
 # Tras completar la instalación y cerrar QEMU, arrancar sin ISO:
 "${vm[@]}" -boot order=c
 ```
@@ -93,7 +119,7 @@ El proceso de la primera terminal mantiene el disco entre arranques. No usar dat
 
 ## Referencia histórica: Debian 12 (0.3 y 0.4)
 
-Las secciones siguientes documentan el flujo anterior de Debian 12. Para generar la 0.7 usa [Construir y probar la 0.7](#construir-y-probar-la-07), no `make iso`.
+Las secciones siguientes documentan el flujo anterior de Debian 12. Para generar la 0.9 usa [Construir y probar la 0.9](#construir-y-probar-la-09), no `make iso`.
 
 - 0.3: Calamares pide confirmación y antes de particionar revisa SMART y el registro de E/S del arranque. Como todavía no conoce el destino, un fallo en cualquier disco salvo el medio Live detiene la instalación. SMART no disponible no equivale a fallo ni garantiza un disco sano.
 - Diagnóstico manual sin escribir en los discos examinados: `sudo python3 /usr/local/sbin/macde-check`. Registro temporal en `/var/log/macde-check.log` del Live.

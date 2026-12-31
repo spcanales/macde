@@ -1,0 +1,9 @@
+[org/gnome/login-screen]
+logo='/usr/share/plymouth/themes/macde/watermark.png'
+banner-message-enable=true
+banner-message-text='MacDE'
+
+[org/gnome/desktop/interface]
+font-name='Inter 11'
+clock-format='24h'
+show-battery-percentage=true

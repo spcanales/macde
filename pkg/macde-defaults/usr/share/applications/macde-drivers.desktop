@@ -2,12 +2,12 @@
 Type=Application
 Version=1.0
 Name=Drivers and Firmware
-Name[es]=Controlador y Firmware
+Name[es]=Controladores y firmware
 Comment=Detect and install missing firmware packages
 Comment[es]=Detecta e instala firmware faltante
 Exec=macde-drivers
-Icon=preferences-system
+Icon=computer
 Terminal=false
-Categories=Settings;System;
+Categories=System;
 Keywords=drivers;firmware;hardware;isenkram;
 StartupNotify=true

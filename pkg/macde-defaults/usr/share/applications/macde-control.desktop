@@ -2,7 +2,7 @@
 Name=MacDE Control Center
 Name[es]=Centro de control MacDE
 Exec=macde-control
-Icon=preferences-system
+Icon=macde-control
 Type=Application
-Categories=Settings;System;
+Categories=Settings;
 Keywords=Apple;MacBook;Dock;Wi-Fi;Firmware;

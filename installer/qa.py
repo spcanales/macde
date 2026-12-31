@@ -84,7 +84,31 @@ def verify():
                     "smartmontools isenkram-cli gsmartcontrol gnome-shell-extension-dashtodock "
                     "gnome-shell-extension-desktop-icons-ng").split())
     errors = sorted(required - packages)
-    if "MACDE_07" in report:
+    if "MACDE_09" in report:
+        errors += sorted({"gnome-firmware", "gnome-software", "gnome-software-plugin-deb",
+                          "gnome-software-plugin-fwupd", "packagekit"} - packages)
+        paths = set(files.splitlines())
+        for path in ("usr/share/gdm/dconf/99-macde", "usr/share/plymouth/themes/macde/watermark.png",
+                     "usr/share/gnome-background-properties/macde.xml",
+                     "usr/share/backgrounds/macde-fjord.svg", "usr/share/backgrounds/macde-sunrise.svg",
+                     "usr/local/bin/macde-drivers", "etc/calamares/modules/plymouthcfg.conf"):
+            if "squashfs-root/" + path not in paths:
+                errors.append(path)
+        branding = read("unsquashfs", "-o", offset, "-cat", ISO,
+                        "etc/calamares/branding/macde/branding.desc")
+        for field in ("productUrl", "supportUrl"):
+            if not re.search(rf"^\s*{field}:\s+https://github\.com/spcanales/macde$", branding, re.M):
+                errors.append(field)
+    if "MACDE_08" in report or "MACDE_09" in report:
+        errors += sorted({"mbpfan", "brightnessctl", "power-profiles-daemon",
+                          "lm-sensors", "zenity"} - packages)
+        if "/usr/local/bin/macde-hardware\n" not in files:
+            errors.append("macde-hardware")
+        for module in ("hid-apple", "bcm5974", "applesmc", "coretemp", "i915",
+                       "nouveau", "snd-hda-intel"):
+            if "/" + module + ".ko" not in files:
+                errors.append(module)
+    if re.search(r"MACDE_0[789]", report):
         removal = read("unsquashfs", "-o", offset, "-cat", ISO,
                        "etc/calamares/modules/packages.conf")
         targets = set(re.findall(r"^\s+- '([^']+)'$", removal, re.M))

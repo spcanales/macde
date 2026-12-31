@@ -1,4 +1,11 @@
 gnome-core
+gnome-software
+gnome-software-plugin-deb
+gnome-software-plugin-fwupd
+gnome-firmware
+packagekit
+gir1.2-gdkpixbuf-2.0
+librsvg2-common
 systemd-sysv
 systemd-timesyncd
 dbus-user-session

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>MacDE · Mountain</name>
+    <filename>/usr/share/backgrounds/macde-mountain.svg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>MacDE · Amanecer</name>
+    <filename>/usr/share/backgrounds/macde-sunrise.svg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>MacDE · Fiordo</name>
+    <filename>/usr/share/backgrounds/macde-fjord.svg</filename>
+    <options>zoom</options>
+  </wallpaper>
+</wallpapers>

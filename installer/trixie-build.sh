@@ -19,11 +19,15 @@ fi
 docker start "$root" "$media" >/dev/null
 docker exec "$media" bash -ec 'if ! command -v sqfstar; then apt-get update && apt-get install -y --no-install-recommends squashfs-tools xorriso; fi'
 provision=(docker exec "$root" bash /project/installer/trixie-root.sh)
-if [ "${1:-}" != --pack ]; then
-  "${provision[@]}" packages
-  "${provision[@]}" configure
-  "${provision[@]}" media
-fi
+case "${1:-}" in
+  --pack) ;;
+  --offline) "${provision[@]}" configure ;;
+  "") "${provision[@]}" packages
+      "${provision[@]}" configure
+      "${provision[@]}" media ;;
+  *) exit 2 ;;
+esac
+docker exec "$root" dpkg-query -W -f='${Version}' macde-defaults | grep -Fx 0.9.0
 docker exec "$root" bash /project/installer/check-offline.sh
 test "$(df -Pk "$out" | awk 'END {print $4}')" -gt 3200000
 docker exec "$media" mkdir -p /stage/live
@@ -34,5 +38,5 @@ docker exec "$root" dpkg-query -W -f='${db:Status-Abbrev}\t${Package}\t${Version
   docker exec -i "$media" bash -c 'cat > /stage/live/filesystem.packages'
 "${provision[@]}" stream | docker exec -i "$media" sqfstar -mem 192M -processors 2 -no-progress -comp zstd /stage/live/filesystem.squashfs
 docker exec "$media" bash /project/installer/trixie-media.sh
-ISO="$out/macde-0.7-amd64.iso" python3 installer/qa.py verify
+ISO="$out/macde-0.9-amd64.iso" python3 installer/qa.py verify
 docker stop "$media" >/dev/null
