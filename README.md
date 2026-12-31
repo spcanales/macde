@@ -2,6 +2,16 @@
 
 ISO Live `amd64` para MacBook Intel 2011-2012. Permite probar GNOME desde USB antes de instalar con Calamares. **Versión candidata:** la instalación completa pasó en QEMU, pero falta validar los equipos físicos.
 
+## Descargar MacDE 0.7
+
+[Descargar ISO amd64 (1,33 GiB)](https://github.com/spcanales/macde/releases/download/v0.7/macde-0.7-amd64.iso) · [Descargar SHA-256](https://github.com/spcanales/macde/releases/download/v0.7/macde-0.7-amd64.iso.sha256) · [Notas de la versión](https://github.com/spcanales/macde/releases/tag/v0.7)
+
+Para verificar la ISO en macOS, descarga ambos archivos en la misma carpeta y ejecuta allí:
+
+```bash
+shasum -a 256 -c macde-0.7-amd64.iso.sha256
+```
+
 ## MacDE en imágenes
 
 Capturas de la instalación de MacDE 0.7 en QEMU con arranque UEFI.
