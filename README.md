@@ -1,6 +1,38 @@
-# MacDE 0.9 | Debian 13 con GNOME
+# MacDE 0.10 | Debian 13 con GNOME
 
 ISO Live `amd64` para MacBook Intel de 2011 y 2012. Prueba GNOME desde USB antes de instalar con Calamares. **Versión candidata:** la instalación completa se validó en QEMU, no en un MacBook físico.
+
+## Novedades de la 0.10
+
+- **Idioma y teclado:** el menú Live ofrece inglés de EE. UU. (predeterminado), español de España y español de Chile con teclado latinoamericano. En GNOME puedes cambiar de teclado desde el panel o con Super+Espacio.
+- **Panel:** aplicación activa a la izquierda, fecha y hora a la derecha. GNOME muestra los indicadores de red y batería según el hardware detectado.
+- **Dock:** opacidad del 68 %, puntos bajo las aplicaciones abiertas y opción de minimizar al pulsar el icono activo.
+
+La 0.10 se [construye localmente](#construir-y-probar-la-010). Los enlaces siguientes corresponden a la versión publicada.
+
+## MacDE 0.10 en QEMU
+
+Escritorio instalado en español de Chile, después de retirar la ISO e iniciar sesión desde el disco.
+
+![GNOME instalado con red, reloj a la derecha y dock inferior](docs/screenshots/macde-0.10-installed.png)
+
+| Live en inglés | Teclados del sistema instalado |
+| --- | --- |
+| ![Selector en inglés](docs/screenshots/macde-0.10-keyboard-en.png) | ![Latinoamericano, inglés y español](docs/screenshots/macde-0.10-keyboard-es.png) |
+| **Calamares en español** | **Prueba del teclado latinoamericano** |
+| ![Instalador](docs/screenshots/macde-0.10-calamares-es.png) | ![Escritura con eñe y tilde](docs/screenshots/macde-0.10-keyboard-latam.png) |
+| **Instalación terminada** | **Inicio desde disco** |
+| ![Calamares al finalizar](docs/screenshots/macde-0.10-complete.png) | ![GDM en español](docs/screenshots/macde-0.10-gdm.png) |
+| **Bienvenida** | **Control Center en inglés** |
+| ![Configuración inicial](docs/screenshots/macde-0.10-welcome-es.png) | ![Preferencias del escritorio](docs/screenshots/macde-0.10-control-en.png) |
+
+### Validación de la 0.10
+
+QEMU x86_64 con UEFI, 4 GiB de RAM, disco virtual de 24 GiB y red VirtIO con NAT. Se probó el Live en inglés y español, la escritura con teclado estadounidense y latinoamericano y una instalación completa en español de Chile. El teclado de España aparece en el selector, sin prueba de escritura específica. Las diapositivas de instalación siguen en inglés.
+
+Tras reiniciar sin ISO, se verificaron [EFI, ext4, idiomas, extensiones y servicios](docs/screenshots/macde-0.10-checks.png). HTTPS a `deb.debian.org` respondió HTTP 200. Sin unidades fallidas ni errores en `dpkg --audit`. Las 14 pruebas automatizadas pasaron. La red virtual no valida el Wi-Fi Broadcom ni la batería del MacBook.
+
+SHA-256 de la candidata probada, `macde-0.10-amd64.iso`: `afd903b278479e92ce9508ed146065bd12e39effa8c307feef9f44091efb6ff1`.
 
 ## Descargar MacDE 0.9
 
@@ -18,7 +50,7 @@ El resultado debe ser `macde-0.9-amd64.iso: OK`. SHA-256 de la ISO probada:
 208b6fc669646dbf867726cc83608158c39b1e59ff7fc7517b6fc0651704529d
 ```
 
-## MacDE en imágenes
+## Archivo de la 0.9
 
 Escritorio GNOME tras iniciar desde el disco instalado, sin la ISO. Todas las capturas son de la 0.9 en QEMU.
 
@@ -57,7 +89,7 @@ Haz una copia de seguridad antes de particionar. En el MacBook, abrir **MacDE Co
 3. Verificar brillo de pantalla y teclado, teclas multimedia, Fn, atajos Command, clic y desplazamiento. Revisar ventiladores con `systemctl status mbpfan` y temperaturas con `sensors`.
 4. Registrar modelo y controladores gráficos en uso, probar vídeo y monitor externo. La presencia de i915 y nouveau en la ISO no garantiza el cambio de GPU en equipos duales.
 
-## Construir y probar la 0.9
+## Construir y probar la 0.10
 
 Se necesita Docker con emulación amd64, `xorriso` en el host y 2100 MiB temporales en RAM dentro de la VM de Docker. El contenedor persistente `macde-trixie-amd64` conserva la instalación de paquetes. El contenedor `macde-media-13` usa memoria temporal para comprimir.
 
@@ -66,7 +98,7 @@ Conserva `build/images/live/macde-boot-amd64.iso` (18 MiB). Es una plantilla hí
 ```bash
 make test
 make trixie
-export ISO=build/images/live/macde-0.9-amd64.iso
+export ISO=build/images/live/macde-0.10-amd64.iso
 make cold
 make vm
 make release
@@ -78,18 +110,20 @@ make release
 
 Para probar el Control Center en Debian 13 con una pantalla X disponible: `dbus-run-session -- python3 tests/gtk_smoke.py`.
 
-### Compilación incremental de la 0.9
+### Compilación incremental de la 0.10
+
+Si reutilizas el contenedor de la 0.9, ejecuta una vez con red `docker exec macde-trixie-amd64 bash /project/installer/trixie-locales.sh`. Recupera las traducciones de los paquetes instalados y genera las tres configuraciones regionales. Si Debian ya no ofrece esas versiones, usa `make trixie`.
 
 Para iterar sin descargar paquetes sobre el contenedor Debian 13 ya preparado, con la misma lista de paquetes y el repositorio GRUB local:
 
 ```bash
 make test
 bash installer/trixie-build.sh --offline
-export ISO=build/images/live/macde-0.9-amd64.iso
+export ISO=build/images/live/macde-0.10-amd64.iso
 make verify
 ```
 
-Para incorporar cambios del repositorio, repetir `make trixie`. Para **solo reempaquetar** el contenedor ya preparado, usar `bash installer/trixie-build.sh --pack`. Esta opción no sincroniza archivos ni instala paquetes.
+Para cambios en `macde-defaults` sin modificar paquetes ni el initramfs, usa `bash installer/trixie-build.sh --desktop`. Para **solo reempaquetar** el contenedor ya preparado, usa `bash installer/trixie-build.sh --pack`. Esta última opción no sincroniza archivos ni instala paquetes.
 
 ### Prueba temporal con poco espacio
 
@@ -110,7 +144,7 @@ vm=(qemu-system-x86_64 -machine q35,accel=tcg -cpu max -smp 4 -m 2816 -vga std -
     -drive "if=pflash,format=raw,readonly=on,file=$fw/edk2-x86_64-code.fd"
     -drive "if=pflash,format=raw,file=$vars"
     -drive if=virtio,format=raw,file=nbd:unix:build/qa/test.sock)
-"${vm[@]}" -boot order=d -cdrom build/images/live/macde-0.9-amd64.iso
+"${vm[@]}" -boot order=d -cdrom build/images/live/macde-0.10-amd64.iso
 # Tras completar la instalación y cerrar QEMU, arrancar sin ISO:
 "${vm[@]}" -boot order=c
 ```
@@ -119,7 +153,7 @@ El proceso de la primera terminal mantiene el disco entre arranques. No usar dat
 
 ## Referencia histórica: Debian 12 (0.3 y 0.4)
 
-Las secciones siguientes documentan el flujo anterior de Debian 12. Para generar la 0.9 usa [Construir y probar la 0.9](#construir-y-probar-la-09), no `make iso`.
+Las secciones siguientes documentan el flujo anterior de Debian 12. Para generar la 0.10 usa [Construir y probar la 0.10](#construir-y-probar-la-010), no `make iso`.
 
 - 0.3: Calamares pide confirmación y antes de particionar revisa SMART y el registro de E/S del arranque. Como todavía no conoce el destino, un fallo en cualquier disco salvo el medio Live detiene la instalación. SMART no disponible no equivale a fallo ni garantiza un disco sano.
 - Diagnóstico manual sin escribir en los discos examinados: `sudo python3 /usr/local/sbin/macde-check`. Registro temporal en `/var/log/macde-check.log` del Live.

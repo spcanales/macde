@@ -1,6 +1,9 @@
 [org/gnome/desktop/interface]
 color-scheme='prefer-light'
 clock-format='24h'
+clock-show-weekday=true
+clock-show-date=true
+enable-animations=true
 enable-hot-corners=false
 font-name='Inter 11'
 document-font-name='Inter 11'
@@ -40,7 +43,7 @@ dynamic-workspaces=true
 workspaces-only-on-primary=false
 
 [org/gnome/shell]
-enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ding@rastersoft.com']
+enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ding@rastersoft.com', 'panel@macde.local']
 favorite-apps=['org.gnome.Nautilus.desktop', 'firefox-esr.desktop', 'org.gnome.Notes.desktop', 'libreoffice-writer.desktop', 'vlc.desktop', 'org.gnome.Terminal.desktop', 'macde-control.desktop']
 
 [org/gnome/shell/extensions/ding]
@@ -61,5 +64,11 @@ show-mounts=false
 show-trash=true
 show-show-apps-button=true
 transparency-mode='FIXED'
-background-opacity=0.72
-animation-time=0.18
+background-opacity=0.68
+animation-time=0.22
+show-running=true
+click-action='focus-minimize-or-previews'
+running-indicator-style='DOT'
+custom-theme-customize-running-dots=true
+custom-theme-running-dots-color='#ffffff'
+custom-theme-running-dots-border-width=0

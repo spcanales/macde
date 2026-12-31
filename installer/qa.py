@@ -84,7 +84,19 @@ def verify():
                     "smartmontools isenkram-cli gsmartcontrol gnome-shell-extension-dashtodock "
                     "gnome-shell-extension-desktop-icons-ng").split())
     errors = sorted(required - packages)
-    if "MACDE_09" in report:
+    if "MACDE_010" in report:
+        for path in ("usr/share/locale/es/LC_MESSAGES/gnome-shell.mo",
+                     "usr/share/locale/es/LC_MESSAGES/gnome-control-center-2.0.mo",
+                     "usr/share/locale/es/LC_MESSAGES/nautilus.mo",
+                     "usr/share/X11/xkb/symbols/us", "usr/share/X11/xkb/symbols/es",
+                     "usr/share/X11/xkb/symbols/latam"):
+            if "squashfs-root/" + path + "\n" not in files:
+                errors.append(path)
+        panel = "usr/share/gnome-shell/extensions/panel@macde.local/"
+        for name in ("extension.js", "metadata.json", "stylesheet.css"):
+            if "squashfs-root/" + panel + name not in files.splitlines():
+                errors.append(panel + name)
+    if "MACDE_09" in report or "MACDE_010" in report:
         errors += sorted({"gnome-firmware", "gnome-software", "gnome-software-plugin-deb",
                           "gnome-software-plugin-fwupd", "packagekit"} - packages)
         paths = set(files.splitlines())
@@ -99,7 +111,7 @@ def verify():
         for field in ("productUrl", "supportUrl"):
             if not re.search(rf"^\s*{field}:\s+https://github\.com/spcanales/macde$", branding, re.M):
                 errors.append(field)
-    if "MACDE_08" in report or "MACDE_09" in report:
+    if re.search(r"MACDE_0(8|9|10)\b", report):
         errors += sorted({"mbpfan", "brightnessctl", "power-profiles-daemon",
                           "lm-sensors", "zenity"} - packages)
         if "/usr/local/bin/macde-hardware\n" not in files:
@@ -108,7 +120,7 @@ def verify():
                        "nouveau", "snd-hda-intel"):
             if "/" + module + ".ko" not in files:
                 errors.append(module)
-    if re.search(r"MACDE_0[789]", report):
+    if re.search(r"MACDE_0(7|8|9|10)\b", report):
         removal = read("unsquashfs", "-o", offset, "-cat", ISO,
                        "etc/calamares/modules/packages.conf")
         targets = set(re.findall(r"^\s+- '([^']+)'$", removal, re.M))

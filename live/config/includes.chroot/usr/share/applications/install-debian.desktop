@@ -2,10 +2,12 @@
 Type=Application
 Version=1.0
 Name=Install MacDE
+Name[es]=Instalar MacDE
 GenericName=MacDE Installer
 Exec=install-debian
 TryExec=calamares
 Comment=Install MacDE from the live session
+Comment[es]=Instalar MacDE desde la sesión Live
 Keywords=calamares;system;install;macde;installer
 Icon=macde-installer
 Terminal=false

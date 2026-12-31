@@ -1,0 +1,7 @@
+{
+  "uuid": "panel@macde.local",
+  "name": "MacDE Panel",
+  "description": "Focused application, right-aligned clock and floating dock for MacDE.",
+  "shell-version": ["48"],
+  "version": 1
+}

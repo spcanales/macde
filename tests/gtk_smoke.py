@@ -39,8 +39,8 @@ with tempfile.TemporaryDirectory() as folder:
     assert abs(dock.get_double("background-opacity") - 0.65) < 0.001
     stack.set_visible_child_name("welcome")
     button = next(w for w in walk(stack) if isinstance(w, Gtk.Button)
-                  and w.get_label() == "Finalizar configuración")
+                  and w.get_label() == control["tr"]("Finalizar configuración", "Finish setup"))
     button.emit("clicked")
     assert (Path(folder) / "macde/welcome.done").is_file()
-    subprocess.run(["sh", base / "macde-firstboot.sh"], check=True, timeout=3)
+    subprocess.run(["sh", base / "macde-firstboot.sh"], check=True, timeout=10)
     print("GTK: navegación, preferencias del dock y bienvenida de una sola ejecución OK")

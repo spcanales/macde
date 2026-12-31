@@ -1,6 +1,7 @@
 import runpy
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 
@@ -9,6 +10,7 @@ report = runpy.run_path("pkg/macde-defaults/usr/local/bin/macde-hardware")["repo
 
 class Hardware(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict("os.environ", LANGUAGE="es"))
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
@@ -24,6 +26,8 @@ class Hardware(unittest.TestCase):
         self.assertIn("Red inalámbrica PCI: sin controlador", result)
         self.assertIn("Batería: sin datos", result)
         self.assertIn("Ventiladores: sin datos", result)
+        with patch.dict("os.environ", LANGUAGE="en"):
+            self.assertIn("PCI wireless: no driver", report(self.root))
 
     def test_bound_driver_and_sensors(self):
         self.put("class/dmi/id/product_name", "MacBookPro8,1")

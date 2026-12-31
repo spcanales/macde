@@ -5,12 +5,34 @@ test "$(dpkg --print-architecture)" = amd64
 grep -qx VERSION_CODENAME=trixie /etc/os-release
 cd /project
 export DEBIAN_FRONTEND=noninteractive
+install_defaults() {
+    local pkg
+    pkg=$(mktemp -d)
+    cp -R pkg/macde-defaults/. "$pkg"
+    bash installer/trixie-brand.sh "$pkg"
+    dpkg-deb --root-owner-group --build "$pkg" /tmp/macde-defaults.deb
+    rm -rf "$pkg"
+    dpkg --force-confnew -i /tmp/macde-defaults.deb
+    dconf update
+    dconf compile /tmp/macde-gdm /usr/share/gdm/dconf
+    gsettings get org.gnome.shell enabled-extensions | grep -F panel@macde.local
+    gsettings get org.gnome.shell.extensions.dash-to-dock running-indicator-style | grep -Fx "'DOT'"
+}
 case "${1:-}" in
+  desktop)
+    install -m644 live/config/includes.chroot/usr/share/applications/install-debian.desktop /usr/share/applications/
+    sh live/config/hooks/live/030-calamares.hook.chroot
+    test "$(plymouth-set-default-theme)" = macde
+    grep -Fx usr/share/plymouth/themes/macde/watermark.png /tmp/initrd-files
+    install_defaults
+    ;;
   packages)
+    bash installer/trixie-locales.sh --prepare
     sed -i 's/^Components: main$/Components: main contrib non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources
     apt-get update --error-on=any
     mapfile -t packages < installer/profiles/trixie.packages
     apt-get install -y --no-install-recommends "${packages[@]}"
+    bash installer/trixie-locales.sh
     apt-get clean
     ;;
   configure)
@@ -22,20 +44,12 @@ case "${1:-}" in
     chown -R root:root /etc/calamares /usr/lib/calamares/modules/macde{pre,post}
     sh live/config/hooks/live/030-calamares.hook.chroot
     sh live/config/hooks/live/040-offline-packages.hook.chroot
-    pkg=$(mktemp -d)
-    cp -R pkg/macde-defaults/. "$pkg"
-    bash installer/trixie-brand.sh "$pkg"
-    dpkg-deb --root-owner-group --build "$pkg" /tmp/macde-defaults.deb
-    rm -rf "$pkg"
-    dpkg --force-confnew -i /tmp/macde-defaults.deb
-    dconf update
+    install_defaults
     plymouth-set-default-theme macde
     printf 'plymouth_theme: macde\n' > /etc/calamares/modules/plymouthcfg.conf
-    dconf compile /tmp/macde-gdm /usr/share/gdm/dconf
     test -x /usr/bin/gnome-firmware
     test -x /usr/bin/gnome-software
-    sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
-    locale-gen
+    locale-gen --keep-existing
     systemctl set-default graphical.target
     systemctl enable NetworkManager
     test -f /usr/lib/systemd/system/gdm.service
@@ -64,6 +78,10 @@ case "${1:-}" in
     gzip -kc dists/trixie/main/binary-amd64/Packages > dists/trixie/main/binary-amd64/Packages.gz
     ;;
   stream)
+    for lang in en_US es_ES es_CL; do
+      locale -a | grep -Fx "$lang.utf8" >&2
+    done
+    test -s /usr/share/locale/es/LC_MESSAGES/gnome-shell.mo
     cd /
     for tool in mkfs.ext4 mkfs.fat unsquashfs sgdisk grub-install efibootmgr; do
       command -v "$tool" >&2

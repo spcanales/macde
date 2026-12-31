@@ -6,6 +6,11 @@ import subprocess
 import sys
 
 
+def tr(es, en):
+    language = os.getenv("LANGUAGE") or os.getenv("LC_ALL") or os.getenv("LC_MESSAGES") or os.getenv("LANG", "en")
+    return es if language.startswith("es") else en
+
+
 def read(path):
     try:
         return path.read_text().strip()
@@ -17,38 +22,38 @@ def report(root):
     lines = []
 
     def add(label, values):
-        lines.append(label + ": " + (", ".join(filter(None, values)) or "sin datos"))
+        lines.append(label + ": " + (", ".join(filter(None, values)) or tr("sin datos", "no data")))
 
     def driver(device):
         link = device / "driver"
-        return link.resolve().name if link.is_symlink() else "sin controlador"
+        return link.resolve().name if link.is_symlink() else tr("sin controlador", "no driver")
 
-    add("Modelo", [read(root / "class/dmi/id/product_name")])
+    add(tr("Modelo", "Model"), [read(root / "class/dmi/id/product_name")])
     add("Kernel", [os.uname().release])
-    add("Suspensión disponible", [read(root / "power/state")])
-    add("Modo de reposo", [read(root / "power/mem_sleep")])
-    for label, code in [("Gráficos", "0x03"), ("Red inalámbrica PCI", "0x0280")]:
+    add(tr("Suspensión disponible", "Sleep states"), [read(root / "power/state")])
+    add(tr("Modo de reposo", "Sleep mode"), [read(root / "power/mem_sleep")])
+    for label, code in [(tr("Gráficos", "Graphics"), "0x03"), (tr("Red inalámbrica PCI", "PCI wireless"), "0x0280")]:
         add(label, [driver(p) for p in root.glob("bus/pci/devices/*")
                     if read(p / "class").startswith(code)])
     add("Wi-Fi", [f"{p.name}: {driver(p / 'device')} ({read(p / 'operstate')})"
                   for p in root.glob("class/net/*") if (p / "wireless").exists()
                   or (p / "phy80211").exists() or p.name.startswith("wl")])
-    add("Módulos activos", [m for m in ("wl", "b43", "b43legacy", "brcmsmac",
+    add(tr("Módulos activos", "Active modules"), [m for m in ("wl", "b43", "b43legacy", "brcmsmac",
         "hid_apple", "bcm5974", "applesmc", "coretemp", "snd_hda_intel")
         if (root / "module" / m).is_dir()])
-    for label, pattern in [("Pantalla", "class/backlight/*"),
-                           ("Luz del teclado", "class/leds/*kbd_backlight")]:
+    for label, pattern in [(tr("Pantalla", "Display"), "class/backlight/*"),
+                           (tr("Luz del teclado", "Keyboard backlight"), "class/leds/*kbd_backlight")]:
         add(label, [f"{p.name} {read(p / 'brightness')}/{read(p / 'max_brightness')}"
                     for p in root.glob(pattern)])
-    add("Batería", [f"{read(p / 'capacity')}% ({read(p / 'status')})"
+    add(tr("Batería", "Battery"), [f"{read(p / 'capacity')}% ({read(p / 'status')})"
                     for p in root.glob("class/power_supply/BAT*") if read(p / "capacity")])
     sensors = list(root.glob("class/hwmon/hwmon*"))
-    add("Ventiladores", [v + " RPM" for p in sensors for f in p.glob("fan*_input")
+    add(tr("Ventiladores", "Fans"), [v + " RPM" for p in sensors for f in p.glob("fan*_input")
                          if (v := read(f)).isdigit()])
     for p in sensors:
         temps = [int(v) for f in p.glob("temp*_input") if (v := read(f)).isdigit()]
         if temps:
-            add("Máxima actual " + read(p / "name"), [f"{max(temps)/1000:.1f} °C"])
+            add(tr("Máxima actual ", "Current peak ") + read(p / "name"), [f"{max(temps)/1000:.1f} °C"])
     return "\n".join(lines)
 
 

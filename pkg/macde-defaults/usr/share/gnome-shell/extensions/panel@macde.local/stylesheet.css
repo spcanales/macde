@@ -1,0 +1,33 @@
+#panel.macde-panel {
+    background-color: rgba(246, 249, 252, 0.84);
+    color: #172634;
+    font-family: Inter;
+    box-shadow: 0 1px 0 rgba(20, 41, 57, 0.14);
+}
+
+#panel.macde-panel .panel-button,
+#panel.macde-panel .panel-button .system-status-icon {
+    color: #172634;
+    -st-icon-style: symbolic;
+}
+
+#panel.macde-panel .panel-button:hover,
+#panel.macde-panel .panel-button:active {
+    background-color: rgba(23, 38, 52, 0.12);
+}
+
+#panel.macde-panel .macde-focus {
+    font-weight: bold;
+    max-width: 190px;
+    padding: 0 8px;
+}
+
+#dashtodockContainer.bottom.shrink #dash {
+    margin-bottom: 8px;
+}
+
+#dashtodockContainer.bottom.shrink #dash .dash-background {
+    border-radius: 25px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18);
+}

@@ -57,6 +57,28 @@ ensure_installer_shortcut() {
   remove_duplicate_installer_shortcuts "$desktop_dir"
 }
 
+# Keep the selected layout first; never replace a custom variant or user changes.
+state="${XDG_STATE_HOME:-$HOME/.local/state}/macde"
+if [ ! -e "$state/keyboard.done" ] && [ -r /etc/default/keyboard ]; then
+  mkdir -p "$state"
+  layout=$(sed -n 's/^XKBLAYOUT=//p' /etc/default/keyboard | tr -d '"')
+  variant=$(sed -n 's/^XKBVARIANT=//p' /etc/default/keyboard | tr -d '"')
+  sources=$(gsettings get org.gnome.desktop.input-sources sources || true)
+  case "$layout" in
+    us) extras="('xkb', 'es'), ('xkb', 'latam')" ;;
+    es) extras="('xkb', 'us'), ('xkb', 'latam')" ;;
+    latam) extras="('xkb', 'us'), ('xkb', 'es')" ;;
+    *) extras="" ;;
+  esac
+  if [ -n "$extras" ] && [ -z "$variant" ]; then
+    case "$sources" in
+      "@a(ss) []"|"[]"|"[('xkb', '$layout')]")
+        gsettings set org.gnome.desktop.input-sources sources "[('xkb', '$layout'), $extras]" || true ;;
+    esac
+  fi
+  touch "$state/keyboard.done"
+fi
+
 # dconf supplies defaults without rewriting the user's settings at login.
 if [ -d /run/live/medium ] || [ -d /run/live/rootfs ]; then
   ensure_installer_shortcut

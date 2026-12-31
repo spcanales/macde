@@ -5,6 +5,11 @@ import re
 import subprocess
 
 
+def tr(es, en):
+    language = os.getenv("LANGUAGE") or os.getenv("LC_ALL") or os.getenv("LC_MESSAGES") or os.getenv("LANG", "en")
+    return es if language.startswith("es") else en
+
+
 def candidates(output):
     return sorted({name for name in output.split()
                    if re.fullmatch(r"firmware-[a-z0-9.+-]+", name)
@@ -12,14 +17,14 @@ def candidates(output):
 
 
 def dialog(kind, message, *args):
-    return subprocess.run(["zenity", "--" + kind, "--title=Controladores y firmware",
+    return subprocess.run(["zenity", "--" + kind, tr("--title=Controladores y firmware", "--title=Drivers and firmware"),
                            "--no-markup", "--width=460", "--text=" + message, *args],
                           text=True, stdout=subprocess.PIPE)
 
 
 def scan():
     with subprocess.Popen(["zenity", "--progress", "--pulsate", "--no-cancel",
-                           "--title=MacDE", "--text=Buscando firmware en Debian…"],
+                           "--title=MacDE", tr("--text=Buscando firmware en Debian…", "--text=Searching Debian for firmware…")],
                           stdin=subprocess.PIPE) as progress:
         try:
             result = subprocess.run(["/usr/sbin/isenkram-autoinstall-firmware", "-l"],
@@ -27,49 +32,49 @@ def scan():
         finally:
             progress.terminate()
     if result.returncode and "did not find any firmware files requested" not in result.stderr:
-        dialog("error", "No se pudo completar el análisis.\n" + result.stderr[-450:])
+        dialog("error", tr("No se pudo completar el análisis.\n", "Scan failed.\n") + result.stderr[-450:])
         return
     names = candidates(result.stdout)
-    note = ("\nEl análisis es parcial: el registro del kernel está restringido."
+    note = (tr("\nEl análisis es parcial: el registro del kernel está restringido.", "\nPartial scan: access to the kernel log is restricted.")
             if "unable to check dmesg" in result.stderr else "")
     if not names:
-        dialog("info", "No se encontraron paquetes de firmware compatibles para proponer." + note)
+        dialog("info", tr("No se encontraron paquetes de firmware compatibles para proponer.", "No matching firmware packages were found.") + note)
         return
-    chosen = dialog("list", "Selecciona paquetes para revisar. Se excluye b43." + note,
+    chosen = dialog("list", tr("Selecciona paquetes para revisar. Se excluye b43.", "Select packages to review. Excludes b43.") + note,
                     "--checklist", "--print-column=2", "--separator=|",
-                    "--column=Instalar", "--column=Paquete",
+                    tr("--column=Instalar", "--column=Install"), tr("--column=Paquete", "--column=Package"),
                     *[value for name in names for value in ("FALSE", name)])
     selected = sorted(set(chosen.stdout.strip().split("|")) & set(names))
     if chosen.returncode or not selected:
         return
-    prompt = "Se instalarán estos paquetes y sus dependencias desde APT:\n" + "\n".join(selected)
-    if dialog("question", prompt, "--ok-label=Instalar", "--default-cancel").returncode:
+    prompt = tr("Se instalarán estos paquetes y sus dependencias desde APT:\n", "APT will install these packages and their dependencies:\n") + "\n".join(selected)
+    if dialog("question", prompt, tr("--ok-label=Instalar", "--ok-label=Install"), "--default-cancel").returncode:
         return
     result = subprocess.run(["pkexec", "/usr/bin/apt-get", "-y", "--no-remove", "install",
                              *selected], text=True, capture_output=True)
     if result.returncode == 0:
-        dialog("info", "Instalación completada. Reinicia para cargar el firmware.")
+        dialog("info", tr("Instalación completada. Reinicia para cargar el firmware.", "Installation complete. Restart to load firmware."))
     elif result.returncode != 126:
-        dialog("error", "No se pudo instalar. Revisa la red y actualiza los índices en Synaptic.\n"
+        dialog("error", tr("No se pudo instalar. Revisa la red y actualiza los índices en Synaptic.\n", "Installation failed. Check your connection and refresh Synaptic.\n")
                + result.stderr[-450:])
 
 
 if __name__ == "__main__":
     if os.environ.get("GALLIUM_DRIVER") == "softpipe":
         os.environ.setdefault("GSK_RENDERER", "cairo")
-    choice = dialog("list", "Broadcom usa el controlador wl. Las búsquedas son manuales.",
-                    "--column=Herramienta", "Diagnóstico del equipo", "Buscar firmware faltante",
-                    "Firmware de dispositivos (fwupd)", "Paquetes de Debian (Synaptic)")
+    choice = dialog("list", tr("Broadcom usa el controlador wl. Las búsquedas son manuales.", "Broadcom uses the wl driver. Scans are manual."),
+                    tr("--column=Herramienta", "--column=Tool"), tr("Diagnóstico del equipo", "Hardware diagnostics"), tr("Buscar firmware faltante", "Find missing firmware"),
+                    tr("Firmware de dispositivos (fwupd)", "Device firmware (fwupd)"), tr("Paquetes de Debian (Synaptic)", "Debian packages (Synaptic)"))
     if not choice.returncode:
         item = choice.stdout.strip()
-        if item == "Buscar firmware faltante":
+        if item == tr("Buscar firmware faltante", "Find missing firmware"):
             try:
                 scan()
             except (OSError, subprocess.TimeoutExpired) as error:
                 dialog("error", str(error))
         else:
-            commands = {"Diagnóstico del equipo": ["/usr/local/bin/macde-hardware", "--gui"],
-                        "Firmware de dispositivos (fwupd)": ["gnome-firmware"],
-                        "Paquetes de Debian (Synaptic)": ["synaptic-pkexec"]}
+            commands = {tr("Diagnóstico del equipo", "Hardware diagnostics"): ["/usr/local/bin/macde-hardware", "--gui"],
+                        tr("Firmware de dispositivos (fwupd)", "Device firmware (fwupd)"): ["gnome-firmware"],
+                        tr("Paquetes de Debian (Synaptic)", "Debian packages (Synaptic)"): ["synaptic-pkexec"]}
             if item in commands:
                 os.execvp(commands[item][0], commands[item])
