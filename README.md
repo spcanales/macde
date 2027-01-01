@@ -2,9 +2,21 @@
 
 ISO Live `amd64` para MacBook Intel de 2011 y 2012. Haz un respaldo independiente antes de instalar o reparar.
 
-## Validación de la 0.11.2
+## Descargar MacDE 0.11.2
 
-La 0.11.2 está probada en QEMU. La descarga pública sigue siendo la [0.11.1](#descargar-macde-0111).
+[Descargar ISO amd64 (1,38 GiB)](https://github.com/spcanales/macde/releases/download/v0.11.2/macde-0.11.2-amd64.iso) · [Descargar SHA-256](https://github.com/spcanales/macde/releases/download/v0.11.2/macde-0.11.2-amd64.iso.sha256) · [Notas de la versión](https://github.com/spcanales/macde/releases/tag/v0.11.2)
+
+En macOS, descarga ambos archivos en la misma carpeta y ejecuta allí:
+
+```bash
+shasum -a 256 -c macde-0.11.2-amd64.iso.sha256
+```
+
+El resultado debe ser `macde-0.11.2-amd64.iso: OK`. Si no coincide, no grabes la imagen.
+
+SHA-256 de la ISO: `953f3ef0cf918122d4f27c8692115df12e2ed77731099ff09b6f592d2556e77b`.
+
+## Validación de la 0.11.2
 
 Calamares instaló MacDE en un disco virtual de 24 GiB con UEFI y red VirtIO con NAT. Tras retirar la ISO, el equipo arrancó desde el mismo disco y se inició sesión en GNOME desde GDM. La raíz ext4 estaba en `/dev/vda2` y la EFI en `/dev/vda1`. No hubo unidades fallidas en systemd ni incidencias en `dpkg --audit`.
 
@@ -20,23 +32,9 @@ Pruebas desde el dock del sistema instalado:
 
 No se probaron SSH/SFTP remoto, streaming, sonido por altavoces ni hardware físico del MacBook.
 
-SHA-256 de `macde-0.11.2-amd64.iso`: `953f3ef0cf918122d4f27c8692115df12e2ed77731099ff09b6f592d2556e77b`.
-
-## Descargar MacDE 0.11.1
-
-[Descargar ISO amd64 (1,38 GiB)](https://github.com/spcanales/macde/releases/download/v0.11.1/macde-0.11.1-amd64.iso) · [Descargar SHA-256](https://github.com/spcanales/macde/releases/download/v0.11.1/macde-0.11.1-amd64.iso.sha256) · [Notas de la versión](https://github.com/spcanales/macde/releases/tag/v0.11.1)
-
-En macOS, descarga ambos archivos en la misma carpeta y ejecuta allí:
-
-```bash
-shasum -a 256 -c macde-0.11.1-amd64.iso.sha256
-```
-
-El resultado debe ser `macde-0.11.1-amd64.iso: OK`. Si no coincide, no grabes la imagen.
-
-SHA-256 de la ISO: `15149be13d2514ba2d1d8b920cee1177c8dab840edae2ef9191964772055a48d`.
-
 ## Aplicaciones del dock en 0.11.1
+
+[ISO, SHA-256 y notas de MacDE 0.11.1](https://github.com/spcanales/macde/releases/tag/v0.11.1)
 
 - [Puerto 0.13.0](https://github.com/spcanales/Puerto/releases/tag/v0.13.0) para terminal, SSH y SFTP, junto a Terminal de GNOME.
 - [Música 1.5.2](https://github.com/spcanales/Musica/releases/tag/v1.5.2) para la biblioteca local y streaming, junto a VLC. Incluye FFmpeg y Node.js. Los servicios en línea requieren conexión.
@@ -172,7 +170,7 @@ Haz una copia de seguridad antes de particionar. En el MacBook, abrir **MacDE Co
 
 ## Construir y probar MacDE
 
-La compilación local **0.11.2** incluye [Puerto 0.14.0](https://github.com/spcanales/Puerto/releases/tag/v0.14.0), [Música 1.5.4](https://github.com/spcanales/Musica/releases/tag/v1.5.4) y [Suprime Text 0.2.4](https://github.com/spcanales/suprime-text/releases/tag/v0.2.4). La ISO publicada de la 0.11.1 no cambia. Para reproducir su configuración, usa la etiqueta `v0.11.1`.
+MacDE **0.11.2** incluye [Puerto 0.14.0](https://github.com/spcanales/Puerto/releases/tag/v0.14.0), [Música 1.5.4](https://github.com/spcanales/Musica/releases/tag/v1.5.4) y [Suprime Text 0.2.4](https://github.com/spcanales/suprime-text/releases/tag/v0.2.4). Para reproducir la configuración de esta versión, usa la etiqueta `v0.11.2`.
 
 El primer `make trixie` descarga los paquetes oficiales amd64 en `build/` y comprueba los SHA-256 fijados en [trixie-apps.sh](installer/trixie-apps.sh). Puerto y Música se instalan con APT; Suprime Text se empaqueta con su licencia en `macde-defaults`. Al migrar desde la 0.11 ejecuta el build completo una vez para instalar las dependencias nuevas.
 
