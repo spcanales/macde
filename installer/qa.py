@@ -84,7 +84,7 @@ def verify():
                     "smartmontools isenkram-cli gsmartcontrol gnome-shell-extension-dashtodock "
                     "gnome-shell-extension-desktop-icons-ng").split())
     errors = sorted(required - packages)
-    if "MACDE_011.1" in report:
+    if re.search(r"MACDE_011\.\d+\b", report):
         errors += sorted({"puerto", "musica", "openssh-client", "libsecret-tools",
                           "gnome-keyring", "ffmpeg", "nodejs"} - packages)
         defaults = read("unsquashfs", "-o", offset, "-cat", ISO,
@@ -164,6 +164,8 @@ def verify():
             if "/" + package + "_" not in iso_tree:
                 errors.append("offline " + package)
         paths = set(files.splitlines())
+        if re.search(r"^squashfs-root/core(?:\..*)?$", files, re.M):
+            errors.append("volcado de memoria en la raiz")
         for path in ("/.dockerenv", "/usr/sbin/policy-rc.d", "/project", "/var/lib/dkms/mok.key",
                      "/etc/dpkg/dpkg.cfg.d/docker", "/etc/apt/sources.list.d/debian.sources"):
             if "squashfs-root" + path in paths:

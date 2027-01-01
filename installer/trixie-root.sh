@@ -8,9 +8,9 @@ export DEBIAN_FRONTEND=noninteractive
 source installer/trixie-apps.sh
 check_installed_apps() {
     local app favorites
-    dpkg-query -W -f='${Version}' puerto | grep -Fx 0.13.0
-    dpkg-query -W -f='${Version}' musica | grep -Fx 1.5.2
-    suprime-text --version | grep -Fx 'Suprime Text 0.2.4'
+    dpkg-query -W -f='${Version}' puerto | grep -Fx "$puerto_version"
+    dpkg-query -W -f='${Version}' musica | grep -Fx "$musica_version"
+    suprime-text --version | grep -Fx "Suprime Text $suprime_version"
     favorites=$(gsettings get org.gnome.shell favorite-apps)
     for app in Puerto local.musica.player suprime-text; do
         desktop-file-validate "/usr/share/applications/$app.desktop"
@@ -35,6 +35,10 @@ install_defaults() {
     check_installed_apps
 }
 case "${1:-}" in
+  check-apps)
+    check_apps
+    check_installed_apps
+    ;;
   desktop)
     install -m644 live/config/includes.chroot/usr/share/applications/install-debian.desktop /usr/share/applications/
     sh live/config/hooks/live/030-calamares.hook.chroot
@@ -119,7 +123,8 @@ case "${1:-}" in
     printf 'macde-live\n' > "$staging/etc/hostname"
     printf 'deb http://deb.debian.org/debian trixie main contrib non-free non-free-firmware\n' > "$staging/etc/apt/sources.list.d/base.list"
     tar --numeric-owner --xattrs --xattrs-include='security.capability' --one-file-system \
-      --exclude='./.dockerenv' --exclude='./project' --exclude='./tmp' --exclude='./proc' \
+      --exclude='./.dockerenv' --exclude='./core' --exclude='./core.*' \
+      --exclude='./project' --exclude='./tmp' --exclude='./proc' \
       --exclude='./sys' --exclude='./dev' --exclude='./run' --exclude='./root/.*history' \
       --exclude='./etc/hosts' --exclude='./etc/hostname' --exclude='./etc/resolv.conf' \
       --exclude='./etc/xdg/autostart/calamares-desktop-icon.desktop' \

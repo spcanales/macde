@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 root=macde-trixie-amd64
 media=macde-media-13
 out="$PWD/build/images/live"
+version=$(awk '/^Version: / {print $2}' pkg/macde-defaults/DEBIAN/control)
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 mkdir -p "$out"
 if [ "$(df -Pk "$out" | awk 'END {print $4}')" -le 3200000 ]; then
   echo "Espacio insuficiente para exportar la ISO; se requieren al menos 3,200,000 KiB disponibles." >&2
@@ -34,7 +36,7 @@ case "${1:-}" in
       "${provision[@]}" media ;;
   *) exit 2 ;;
 esac
-docker exec "$root" dpkg-query -W -f='${Version}' macde-defaults | grep -Fx 0.11.1
+docker exec "$root" dpkg-query -W -f='${Version}' macde-defaults | grep -Fx "$version"
 docker exec "$root" bash /project/installer/check-offline.sh
 test "$(df -Pk "$out" | awk 'END {print $4}')" -gt 3200000
 docker exec "$media" mkdir -p /stage/live
@@ -45,5 +47,5 @@ docker exec "$root" dpkg-query -W -f='${db:Status-Abbrev}\t${Package}\t${Version
   docker exec -i "$media" bash -c 'cat > /stage/live/filesystem.packages'
 "${provision[@]}" stream | docker exec -i "$media" sqfstar -mem 192M -processors 2 -no-progress -comp zstd /stage/live/filesystem.squashfs
 docker exec "$media" bash /project/installer/trixie-media.sh
-ISO="$out/macde-0.11.1-amd64.iso" python3 installer/qa.py verify
+ISO="$out/macde-$version-amd64.iso" python3 installer/qa.py verify
 docker stop "$media" >/dev/null
